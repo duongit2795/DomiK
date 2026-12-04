@@ -42,6 +42,15 @@
   form.search input:focus { border-color: var(--primary); }
   form.search button { background: var(--primary); font-weight: 700; padding: 0 18px; }
 
+  .search-wrap { position: relative; }
+  .sugg { position: absolute; left: 0; right: 0; top: calc(100% + 6px); z-index: 7; background: var(--surface);
+    border: 1px solid #ffffff1f; border-radius: 14px; overflow: hidden; box-shadow: 0 10px 30px #0009; }
+  .sugg .head { font-size: 11px; color: var(--muted); padding: 8px 14px 4px; letter-spacing: .4px; }
+  .sugg button { display: block; width: 100%; text-align: left; border-radius: 0; background: none;
+    padding: 11px 14px; border-top: 1px solid #ffffff0d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sugg button:active { background: var(--surface2); transform: none; }
+  .sugg mark { background: none; color: var(--accent); font-weight: 700; }
+
   .cats { display: flex; gap: 8px; overflow-x: auto; padding: 12px 0 6px; scrollbar-width: none; }
   .cats::-webkit-scrollbar { display: none; }
   .cats button { white-space: nowrap; font-size: 13px; }
@@ -61,6 +70,17 @@
   #queueList .icon { width: 36px; height: 36px; font-size: 15px; }
   .num { width: 22px; text-align: center; color: var(--muted); font-weight: 600; flex: none; }
 
+  .chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 10px; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chips button { white-space: nowrap; font-size: 13px; }
+  .chips button.sel { background: var(--primary); font-weight: 700; }
+  .chips button small { color: var(--muted); margin-left: 4px; }
+  .chips button.sel small { color: #fff; }
+  .lib-head { display: flex; align-items: center; gap: 8px; }
+  .lib-head .grow { flex: 1; min-width: 0; }
+  .lib-head .name { font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lib-head .cnt { color: var(--muted); font-size: 12px; }
+  .lib-head .primary { background: var(--primary); font-weight: 700; }
   .now { border: 1px solid #4C8DFF66; }
   .label { font-size: 11px; color: var(--accent); font-weight: 700; letter-spacing: .5px; }
   .row-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
@@ -107,8 +127,7 @@
 <nav class="tabs">
   <button data-tab="search" class="active">Tìm bài</button>
   <button data-tab="queue">Hàng chờ <b id="qCount"></b></button>
-  <button data-tab="fav">Yêu thích</button>
-  <button data-tab="history">Đã hát</button>
+  <button data-tab="library">Thư viện</button>
 </nav>
 
 <main>
@@ -116,10 +135,13 @@
   <div id="noKey" class="banner hidden">TV chưa có YouTube API key. Vào <b>Cài đặt</b> trên TV để nhập.</div>
 
   <section id="tab-search">
-    <form class="search" id="searchForm">
-      <input id="q" type="search" placeholder="Tên bài hát, ca sĩ…" enterkeyhint="search" autocomplete="off">
-      <button type="submit">Tìm</button>
-    </form>
+    <div class="search-wrap">
+      <form class="search" id="searchForm">
+        <input id="q" type="search" placeholder="Tên bài hát, ca sĩ…" enterkeyhint="search" autocomplete="off">
+        <button type="submit">Tìm</button>
+      </form>
+      <div id="sugg" class="sugg hidden"></div>
+    </div>
     <div class="cats" id="cats"></div>
     <div id="results" class="list"></div>
     <button id="more" class="more hidden">Tải thêm</button>
@@ -134,8 +156,11 @@
     <div id="queueList" class="list"></div>
   </section>
 
-  <section id="tab-fav" class="hidden"><div id="favList" class="list"></div></section>
-  <section id="tab-history" class="hidden"><div id="historyList" class="list"></div></section>
+  <section id="tab-library" class="hidden">
+    <div id="libChips" class="chips"></div>
+    <div id="libHead" class="lib-head"></div>
+    <div id="libList" class="list"></div>
+  </section>
 </main>
 
 <footer id="player" class="hidden">
@@ -181,7 +206,9 @@
 
   let ws = null;
   let state = { nowPlaying: null, queue: [], playing: false, favoriteIds: [], apiReady: true };
-  let library = { favorites: [], history: [] };
+  let library = { favorites: [], history: [], playlists: [] };
+  let libSel = 'fav'; // 'fav' | 'history' | id playlist (số)
+  let sugg = { reqId: 0, timer: null };
   let search = { reqId: 0, q: '', next: null, songs: [], loading: false };
   const songs = new Map(); // id -> song (để tra khi bấm nút)
 
@@ -246,6 +273,9 @@
         library = m;
         renderLibrary();
         break;
+      case 'suggestions':
+        if (m.reqId === sugg.reqId) renderSuggestions(m.items || []);
+        break;
       case 'toast':
         toast(m.text);
         break;
@@ -256,6 +286,7 @@
   function doSearch(q, more) {
     q = (q || '').trim();
     if (!q) return;
+    hideSuggestions();
     if (!more) { search.q = q; search.songs = []; search.next = null; }
     search.reqId++;
     search.loading = true;
@@ -334,18 +365,98 @@
     $('#ppBtn').textContent = state.playing ? '⏸' : '▶';
   }
 
-  function renderLibrary() {
-    $('#favList').innerHTML = library.favorites.length
-      ? library.favorites.map(s => songRow(s)).join('')
-      : '<div class="empty">Chưa có bài yêu thích.<br>Bấm vào một bài → "Yêu thích".</div>';
-    $('#historyList').innerHTML = library.history.length
-      ? library.history.map(s => songRow(s)).join('')
-      : '<div class="empty">Chưa hát bài nào.</div>';
+  function currentPlaylist() {
+    return typeof libSel === 'number' ? (library.playlists || []).find(p => p.id === libSel) : null;
   }
+
+  function renderLibrary() {
+    const pls = library.playlists || [];
+    if (typeof libSel === 'number' && !currentPlaylist()) libSel = 'fav';
+    const chip = (key, label, n) =>
+      `<button data-lib="${esc(key)}" class="${String(libSel) === String(key) ? 'sel' : ''}">${esc(label)}<small>${n}</small></button>`;
+    $('#libChips').innerHTML = chip('fav', 'Yêu thích', library.favorites.length)
+      + chip('history', 'Đã hát', library.history.length)
+      + pls.map(p => chip(p.id, p.name, p.songs.length)).join('')
+      + '<button data-lib="new">+ Tạo playlist</button>';
+
+    const pl = currentPlaylist();
+    const list = pl ? pl.songs : libSel === 'history' ? library.history : library.favorites;
+    const name = pl ? pl.name : libSel === 'history' ? 'Đã hát gần đây' : 'Yêu thích';
+    $('#libHead').innerHTML = `<div class="grow"><div class="name">${esc(name)}</div>
+      <div class="cnt">${list.length} bài</div></div>
+      ${pl && list.length ? '<button class="primary" data-libact="queueAll">Hát cả playlist</button>' : ''}`;
+
+    $('#libList').innerHTML = list.length
+      ? list.map(s => songRow(s)).join('')
+      : `<div class="empty">${pl ? 'Playlist đang trống.<br>Bấm vào một bài → "Thêm vào playlist".'
+          : libSel === 'history' ? 'Chưa hát bài nào.' : 'Chưa có bài yêu thích.<br>Bấm vào một bài → "Yêu thích".'}</div>`;
+  }
+
+  $('#libChips').addEventListener('click', async e => {
+    const b = e.target.closest('[data-lib]');
+    if (!b) return;
+    const key = b.dataset.lib;
+    if (key === 'new') {
+      const name = await ask('Tên playlist mới:', '', 'Ví dụ: Bolero tối thứ 7', null, 40);
+      if (name) send({ type: 'playlistCreate', name });
+      return;
+    }
+    libSel = key === 'fav' || key === 'history' ? key : Number(key);
+    renderLibrary();
+  });
+
+  $('#libHead').addEventListener('click', e => {
+    const b = e.target.closest('[data-libact]');
+    const pl = currentPlaylist();
+    if (b && pl) send({ type: 'playlistQueue', playlistId: pl.id });
+  });
+
+  // ---------- Gợi ý khi gõ ----------
+  function requestSuggestions() {
+    clearTimeout(sugg.timer);
+    sugg.timer = setTimeout(() => {
+      sugg.reqId++;
+      send({ type: 'suggest', q: $('#q').value.trim(), reqId: sugg.reqId }, true);
+    }, 250);
+  }
+
+  function renderSuggestions(items) {
+    const el = $('#sugg');
+    const q = $('#q').value.trim();
+    if (!items.length || document.activeElement !== $('#q')) { hideSuggestions(); return; }
+    const lower = q.toLowerCase();
+    const hl = text => {
+      const i = q ? text.toLowerCase().indexOf(lower) : -1;
+      return i < 0 ? esc(text)
+        : esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + q.length)) + '</mark>' + esc(text.slice(i + q.length));
+    };
+    el.innerHTML = `<div class="head">${q ? 'GỢI Ý' : 'TÌM GẦN ĐÂY'}</div>`
+      + items.map(t => `<button type="button" data-s="${esc(t)}">${hl(t)}</button>`).join('');
+    el.classList.remove('hidden');
+  }
+
+  function hideSuggestions() {
+    clearTimeout(sugg.timer);
+    sugg.reqId++; // bỏ qua các gợi ý đến muộn
+    $('#sugg').classList.add('hidden');
+  }
+
+  $('#q').addEventListener('input', requestSuggestions);
+  $('#q').addEventListener('focus', requestSuggestions);
+  $('#q').addEventListener('blur', () => setTimeout(hideSuggestions, 150));
+  // pointerdown để chọn trước khi ô nhập mất focus
+  $('#sugg').addEventListener('pointerdown', e => {
+    const b = e.target.closest('[data-s]');
+    if (!b) return;
+    e.preventDefault();
+    $('#q').value = b.dataset.s;
+    $('#q').blur();
+    doSearch(b.dataset.s);
+  });
 
   // ---------- Thao tác ----------
   // Bấm vào danh sách bài: nút ＋ thêm nhanh, bấm vào bài mở menu
-  document.querySelectorAll('#results, #favList, #historyList').forEach(list => {
+  document.querySelectorAll('#results, #libList').forEach(list => {
     list.addEventListener('click', e => {
       const row = e.target.closest('.item');
       if (!row) return;
@@ -387,6 +498,7 @@
         : `<button class="primary" data-a="add">Thêm vào hàng chờ</button>
            <button data-a="priority">Ưu tiên (hát kế tiếp)</button>
            <button data-a="playNow">Hát ngay (bỏ bài đang hát)</button>`}
+      <button data-a="pickPlaylist">Thêm vào playlist…</button>
       <button data-a="favorite">${fav ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}</button>
       <button data-a="close">Đóng</button>
     </div>`;
@@ -394,20 +506,47 @@
       const b = e.target.closest('[data-a]');
       if (e.target === back || (b && b.dataset.a === 'close')) { back.remove(); return; }
       if (!b) return;
-      send({ type: b.dataset.a, song });
       back.remove();
+      if (b.dataset.a === 'pickPlaylist') openPlaylistPicker(song);
+      else send({ type: b.dataset.a, song });
+    });
+    document.body.appendChild(back);
+  }
+
+  function openPlaylistPicker(song) {
+    const pls = library.playlists || [];
+    const back = document.createElement('div');
+    back.className = 'backdrop';
+    back.innerHTML = `<div class="sheet">
+      <div class="title">Thêm vào playlist</div>
+      <div class="sub">${esc(song.title)}</div>
+      ${pls.map(p => `<button data-p="${p.id}">${esc(p.name)} <span class="sub">· ${p.songs.length} bài</span></button>`).join('')}
+      <button class="primary" data-p="new">+ Tạo playlist mới</button>
+      <button data-p="close">Đóng</button>
+    </div>`;
+    back.addEventListener('click', async e => {
+      const b = e.target.closest('[data-p]');
+      if (e.target === back || (b && b.dataset.p === 'close')) { back.remove(); return; }
+      if (!b) return;
+      back.remove();
+      if (b.dataset.p === 'new') {
+        const name = await ask('Tên playlist mới:', '', 'Ví dụ: Bolero tối thứ 7', null, 40);
+        if (name) send({ type: 'playlistCreate', name, song });
+      } else {
+        send({ type: 'playlistAdd', playlistId: Number(b.dataset.p), song });
+      }
     });
     document.body.appendChild(back);
   }
 
   // ---------- Hộp thoại nhập chữ ----------
-  function ask(title, value, placeholder, inputMode) {
+  function ask(title, value, placeholder, inputMode, maxLen) {
     return new Promise(resolve => {
       const back = document.createElement('div');
       back.className = 'backdrop modal';
       back.innerHTML = `<form class="sheet">
         <div class="title">${esc(title)}</div>
-        <input value="${esc(value || '')}" placeholder="${esc(placeholder || '')}" ${inputMode ? `inputmode="${inputMode}"` : ''} maxlength="24">
+        <input value="${esc(value || '')}" placeholder="${esc(placeholder || '')}" ${inputMode ? `inputmode="${inputMode}"` : ''} maxlength="${maxLen || 24}">
         <button class="primary" type="submit">OK</button>
       </form>`;
       const input = back.querySelector('input');
@@ -422,7 +561,7 @@
   }
 
   async function askPin(msg) {
-    const v = await ask(msg || 'Nhập mã PIN đang hiện trên TV (mục "Kết nối ĐT"):', '', '4 chữ số', 'numeric');
+    const v = await ask(msg || 'Nhập mã kết nối đang hiện dưới mã QR trên TV:', '', '4 chữ số', 'numeric');
     if (v) { pin = v; localStorage.setItem('domik_pin', pin); }
     connect();
   }
@@ -443,7 +582,7 @@
     document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x === b));
     document.querySelectorAll('main section').forEach(s => s.classList.add('hidden'));
     $('#tab-' + b.dataset.tab).classList.remove('hidden');
-    if (b.dataset.tab === 'fav' || b.dataset.tab === 'history') send({ type: 'library' });
+    if (b.dataset.tab === 'library') send({ type: 'library' });
     window.scrollTo(0, 0);
   }));
 

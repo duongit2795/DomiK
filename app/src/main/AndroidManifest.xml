@@ -3,6 +3,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Chấm điểm: thu giọng hát qua micro (chỉ xin khi người dùng bật) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Chạy được trên cả Android TV lẫn box Android thường -->
     <uses-feature android:name="android.software.leanback" android:required="false" />

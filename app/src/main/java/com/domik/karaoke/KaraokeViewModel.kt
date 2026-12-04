@@ -9,12 +9,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.domik.karaoke.data.LibraryTab
+import com.domik.karaoke.data.Playlist
 import com.domik.karaoke.data.QueueItem
+import com.domik.karaoke.data.ScoreResult
 import com.domik.karaoke.data.Screen
 import com.domik.karaoke.data.SearchPage
 import com.domik.karaoke.data.Song
 import com.domik.karaoke.data.Storage
 import com.domik.karaoke.data.YouTubeApi
+import com.domik.karaoke.data.unaccent
+import com.domik.karaoke.scoring.ScoreEngine
 import com.domik.karaoke.remote.NetworkUtils
 import com.domik.karaoke.remote.RemoteServer
 import kotlinx.coroutines.Dispatchers
@@ -79,6 +84,23 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var appendKaraoke by mutableStateOf(storage.appendKaraoke)
         private set
+    val playlists = mutableStateListOf<Playlist>()
+    var libraryTab by mutableStateOf<LibraryTab>(LibraryTab.Favorites)
+    private val recentQueries = mutableStateListOf<String>()
+
+    // ---------- Chấm điểm ----------
+    private val scoreEngine = ScoreEngine(app)
+    var scoringEnabled by mutableStateOf(storage.scoringEnabled)
+        private set
+    /** Mức âm lượng micro 0..1 (cập nhật liên tục khi bật chấm điểm). */
+    var micLevel by mutableFloatStateOf(0f)
+        private set
+    /** Kết quả chấm điểm đang hiển thị (sau khi hết bài). */
+    var scoreResult by mutableStateOf<ScoreResult?>(null)
+        private set
+    private var scoreJob: Job? = null
+    private var micJob: Job? = null
+    private var appVisible = true
 
     /** Lệnh cho trình phát và thông báo dạng Toast. */
     val commands = MutableSharedFlow<PlayerCommand>(extraBufferCapacity = 16)
@@ -109,6 +131,9 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
         favorites.addAll(storage.favorites)
         history.addAll(storage.history)
         queue.addAll(storage.queue)
+        playlists.addAll(storage.playlists)
+        recentQueries.addAll(storage.recentQueries)
+        if (scoringEnabled) startMic()
         if (apiKey.isNotBlank()) search(DEFAULT_QUERY, silentQuery = true)
 
         remote.start()
@@ -123,6 +148,7 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
 
     override fun onCleared() {
         remote.stop()
+        scoreEngine.stop()
     }
 
     // =====================================================================
@@ -132,7 +158,10 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
     fun search(raw: String, silentQuery: Boolean = false) {
         val q = raw.trim()
         if (q.isEmpty()) return
-        if (!silentQuery) query = q
+        if (!silentQuery) {
+            query = q
+            rememberQuery(q)
+        }
         val effective = effectiveQueryOf(q)
         searchJob?.cancel()
         effectiveQuery = effective
@@ -164,6 +193,36 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
                 loading = false
             }
         }
+    }
+
+    private fun rememberQuery(q: String) {
+        recentQueries.removeAll { it.equals(q, ignoreCase = true) }
+        recentQueries.add(0, q)
+        while (recentQueries.size > MAX_RECENT) recentQueries.removeAt(recentQueries.lastIndex)
+        storage.recentQueries = recentQueries.toList()
+    }
+
+    /**
+     * Gợi ý khi gõ: từ khóa đã tìm + bài đã hát (so khớp không dấu) + gợi ý của YouTube.
+     * Ô trống thì trả về các từ khóa tìm gần đây.
+     */
+    suspend fun suggestions(raw: String): List<String> {
+        val q = raw.trim()
+        if (q.isEmpty()) return recentQueries.take(8)
+        val key = q.unaccent()
+        val local = (recentQueries.toList() + history.map { it.title })
+            .filter { it.unaccent().contains(key) && !it.equals(q, ignoreCase = true) }
+            .take(3)
+        val online = if (q.length >= 2) api.suggest(q) else emptyList()
+        return (local + online)
+            .filter { !it.equals(q, ignoreCase = true) }
+            .distinctBy { it.lowercase() }
+            .take(8)
+    }
+
+    fun clearRecentQueries() {
+        recentQueries.clear()
+        storage.recentQueries = emptyList()
     }
 
     private fun effectiveQueryOf(q: String) =
@@ -281,6 +340,20 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
         saveQueue()
     }
 
+    /**
+     * Người dùng bấm "Bài tiếp": nếu đã hát gần hết bài (>= 75%) và đang bật chấm điểm
+     * thì hiện điểm trước, rồi mới chuyển bài.
+     */
+    fun skip() {
+        if (scoreResult != null) {
+            dismissScore()
+            return
+        }
+        val nearEnd = duration > 0f && currentSecond / duration >= 0.75f
+        if (nearEnd && showScoreThenNext()) return
+        next()
+    }
+
     /** Chuyển sang bài tiếp theo trong hàng chờ. */
     fun next() {
         if (queue.isEmpty()) {
@@ -294,6 +367,8 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun stopPlayback() {
+        clearScore()
+        scoreEngine.counting = false
         nowPlaying = null
         isPlaying = false
         fullscreen = false
@@ -303,6 +378,8 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun startItem(item: QueueItem) {
+        clearScore()
+        scoreEngine.reset()
         nowPlaying = item
         currentSecond = 0f
         duration = item.song.durationSec.toFloat()
@@ -336,11 +413,13 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Sự kiện từ trình phát ----
     fun onPlayingChanged(playing: Boolean) {
         isPlaying = playing
+        scoreEngine.counting = playing && scoringEnabled
     }
 
     fun onEnded() {
         isPlaying = false
-        next()
+        scoreEngine.counting = false
+        if (!showScoreThenNext()) next()
     }
 
     fun onPlayerError(reason: String) {
@@ -355,6 +434,158 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun onDuration(seconds: Float) {
         if (seconds > 0f) duration = seconds
+    }
+
+    // =====================================================================
+    // Chấm điểm
+    // =====================================================================
+
+    /** Hiện điểm (8 giây) rồi tự chuyển bài. Trả về false nếu không chấm được. */
+    private fun showScoreThenNext(): Boolean {
+        if (!scoringEnabled) return false
+        val item = nowPlaying ?: return false
+        val result = scoreEngine.finish(item.song.title, item.addedBy) ?: return false
+        scoreEngine.counting = false
+        scoreResult = result
+        fullscreen = true
+        commands.tryEmit(PlayerCommand.Pause)
+        result.score?.let { score ->
+            val who = item.addedBy ?: "Bạn"
+            remote.broadcastToast("$who được $score điểm: ${result.comment}")
+        }
+        scoreJob?.cancel()
+        scoreJob = viewModelScope.launch {
+            delay(SCORE_SHOW_MS)
+            dismissScore()
+        }
+        return true
+    }
+
+    /** Đóng bảng điểm và hát bài tiếp. */
+    fun dismissScore() {
+        if (scoreResult == null) return
+        clearScore()
+        next()
+    }
+
+    private fun clearScore() {
+        scoreJob?.cancel()
+        scoreJob = null
+        scoreResult = null
+    }
+
+    /** Bật/tắt chấm điểm. Gọi sau khi đã xin quyền micro. */
+    fun updateScoring(enabled: Boolean) {
+        if (enabled && !scoreEngine.hasPermission()) {
+            messages.tryEmit("Cần cho phép dùng micro để chấm điểm")
+            return
+        }
+        scoringEnabled = enabled
+        storage.scoringEnabled = enabled
+        if (enabled) {
+            if (!startMic()) {
+                scoringEnabled = false
+                storage.scoringEnabled = false
+                messages.tryEmit("Không mở được micro. TV/box cần có micro (ví dụ micro USB).")
+                return
+            }
+            scoreEngine.counting = isPlaying
+            messages.tryEmit("Đã bật chấm điểm")
+        } else {
+            stopMic()
+        }
+    }
+
+    private fun startMic(): Boolean {
+        if (!appVisible) return true
+        if (!scoreEngine.start(viewModelScope)) return false
+        micJob?.cancel()
+        micJob = viewModelScope.launch {
+            while (true) {
+                micLevel = scoreEngine.level
+                delay(100)
+            }
+        }
+        return true
+    }
+
+    private fun stopMic() {
+        micJob?.cancel()
+        micJob = null
+        scoreEngine.stop()
+        micLevel = 0f
+    }
+
+    /** App ra/vào nền: tắt micro khi không dùng để không thu âm ngầm. */
+    fun onAppVisibilityChanged(visible: Boolean) {
+        appVisible = visible
+        if (!scoringEnabled) return
+        if (visible) startMic() else stopMic()
+    }
+
+    // =====================================================================
+    // Playlist
+    // =====================================================================
+
+    fun playlist(id: Long) = playlists.firstOrNull { it.id == id }
+
+    fun createPlaylist(name: String, firstSong: Song? = null): Playlist? {
+        val clean = name.trim().take(40)
+        if (clean.isEmpty()) return null
+        val pl = Playlist(uidGen.incrementAndGet(), clean, listOfNotNull(firstSong))
+        playlists.add(pl)
+        savePlaylists()
+        messages.tryEmit(if (firstSong != null) "Đã tạo \"$clean\" và thêm bài" else "Đã tạo playlist \"$clean\"")
+        return pl
+    }
+
+    fun renamePlaylist(id: Long, name: String) {
+        val clean = name.trim().take(40)
+        if (clean.isEmpty()) return
+        updatePlaylist(id) { it.copy(name = clean) }
+    }
+
+    fun deletePlaylist(id: Long) {
+        playlists.removeAll { it.id == id }
+        if (libraryTab == LibraryTab.PlaylistTab(id)) libraryTab = LibraryTab.Favorites
+        savePlaylists()
+        messages.tryEmit("Đã xóa playlist")
+    }
+
+    /** Trả về câu thông báo để hiển thị (dùng cho cả TV và điện thoại). */
+    fun addToPlaylist(id: Long, song: Song): String {
+        val pl = playlist(id) ?: return "Không tìm thấy playlist"
+        if (pl.songs.any { it.id == song.id }) return "Bài này đã có trong \"${pl.name}\""
+        updatePlaylist(id) { it.copy(songs = it.songs + song) }
+        return "Đã thêm vào \"${pl.name}\""
+    }
+
+    fun removeFromPlaylist(id: Long, songId: String) {
+        updatePlaylist(id) { pl -> pl.copy(songs = pl.songs.filterNot { it.id == songId }) }
+    }
+
+    /** Thêm cả danh sách bài vào hàng chờ. Nếu đang rảnh thì bài đầu được phát ngay. */
+    fun queueSongs(songs: List<Song>, by: String? = null) {
+        if (songs.isEmpty()) return
+        var rest = songs
+        if (nowPlaying == null) {
+            rest = songs.drop(1)
+            startItem(newItem(songs.first(), by))
+        }
+        rest.forEach { queue.add(newItem(it, by)) }
+        saveQueue()
+        messages.tryEmit("${byPrefix(by)}Đã thêm ${songs.size} bài vào hàng chờ")
+    }
+
+    private fun updatePlaylist(id: Long, transform: (Playlist) -> Playlist) {
+        val index = playlists.indexOfFirst { it.id == id }
+        if (index < 0) return
+        playlists[index] = transform(playlists[index])
+        savePlaylists()
+    }
+
+    private fun savePlaylists() {
+        storage.playlists = playlists.toList()
     }
 
     /** Lưu hàng chờ. Bài đang hát được đặt ở đầu để mở lại app vẫn còn. */
@@ -456,6 +687,8 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
 
     companion object {
         const val DEFAULT_QUERY = "karaoke nhạc trẻ"
+        private const val MAX_RECENT = 30
+        private const val SCORE_SHOW_MS = 8_000L
         private const val MAX_HISTORY = 200
     }
 }

@@ -2,6 +2,9 @@ package com.domik.karaoke.ui.player
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -25,6 +28,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
@@ -55,6 +59,9 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import com.domik.karaoke.data.ScoreResult
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.domik.karaoke.KaraokeViewModel
@@ -76,6 +83,10 @@ import kotlinx.coroutines.delay
 @Composable
 fun FullscreenOverlay(vm: KaraokeViewModel) {
     if (vm.nowPlaying == null) return
+    vm.scoreResult?.let {
+        ScoreOverlay(vm, it)
+        return
+    }
     val catcher = remember { FocusRequester() }
     val playFocus = remember { FocusRequester() }
     var controlsVisible by remember { mutableStateOf(true) }
@@ -116,7 +127,7 @@ fun FullscreenOverlay(vm: KaraokeViewModel) {
                     Key.MediaPlayPause -> { vm.togglePlay(); true }
                     Key.MediaPlay -> { vm.play(); true }
                     Key.MediaPause -> { vm.pause(); true }
-                    Key.MediaNext, Key.ChannelUp -> { vm.next(); true }
+                    Key.MediaNext, Key.ChannelUp -> { vm.skip(); true }
                     Key.MediaFastForward -> { vm.seekBy(10f); true }
                     Key.MediaRewind -> { vm.seekBy(-10f); true }
                     Key.Back, Key.Escape -> false
@@ -201,6 +212,11 @@ fun FullscreenOverlay(vm: KaraokeViewModel) {
             )
         }
 
+        // Mức âm micro (khi bật chấm điểm), để biết micro đang nghe
+        if (vm.scoringEnabled && !controlsVisible) {
+            MicMeter(vm.micLevel, Modifier.align(Alignment.BottomStart).padding(24.dp))
+        }
+
         AnimatedVisibility(
             visible = controlsVisible,
             enter = fadeIn(),
@@ -275,13 +291,128 @@ private fun ControlsPanel(vm: KaraokeViewModel, playFocus: FocusRequester) {
                 focusRequester = playFocus,
             )
             TvIconButton(Icons.Filled.Forward10, "Tới 10 giây", { vm.seekBy(10f) })
-            TvButton("Bài tiếp", vm::next, icon = Icons.Filled.SkipNext, primary = true)
+            TvButton("Bài tiếp", vm::skip, icon = Icons.Filled.SkipNext, primary = true)
             TvButton("Chọn bài", { vm.fullscreen = false }, icon = Icons.Filled.LibraryMusic)
             TvIconButton(
                 if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                 "Yêu thích",
                 { vm.toggleFavorite(song) },
             )
+        }
+    }
+}
+
+/** Thanh mức âm micro nhỏ ở góc dưới trái. */
+@Composable
+private fun MicMeter(level: Float, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Filled.Mic, contentDescription = "Micro", modifier = Modifier.size(16.dp), tint = Palette.textSecondary)
+        Spacer(Modifier.width(8.dp))
+        Box(
+            Modifier
+                .width(90.dp)
+                .height(5.dp)
+                .background(Color.White.copy(alpha = 0.2f), RoundedCornerShape(3.dp)),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth(level.coerceIn(0f, 1f))
+                    .height(5.dp)
+                    .background(Palette.accent, RoundedCornerShape(3.dp)),
+            )
+        }
+    }
+}
+
+/** Bảng điểm hiện khi hết bài (tự chuyển bài sau vài giây). */
+@Composable
+private fun ScoreOverlay(vm: KaraokeViewModel, result: ScoreResult) {
+    val nextFocus = remember { FocusRequester() }
+    val shown = remember(result) { Animatable(0f) }
+
+    BackHandler { vm.dismissScore() }
+    LaunchedEffect(result) {
+        withFrameNanos { }
+        nextFocus.safeRequestFocus()
+        result.score?.let { shown.animateTo(it.toFloat(), tween(1_800, easing = FastOutSlowInEasing)) }
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.82f))
+            .focusGroup()
+            .onPreviewKeyEvent { ev ->
+                if (ev.type == KeyEventType.KeyDown && ev.key in setOf(Key.MediaNext, Key.ChannelUp)) {
+                    vm.dismissScore(); true
+                } else {
+                    false
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(max = 640.dp)) {
+            Text(
+                result.singer?.let { "$it vừa hát" } ?: "Bạn vừa hát",
+                style = MaterialTheme.typography.titleMedium,
+                color = Palette.textSecondary,
+            )
+            Text(
+                result.songTitle,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(16.dp))
+            if (result.score != null) {
+                Text(
+                    "${shown.value.toInt()}",
+                    fontSize = 140.sp,
+                    lineHeight = 140.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Palette.textPrimary,
+                )
+                Text("điểm", style = MaterialTheme.typography.titleMedium, color = Palette.textSecondary)
+                Spacer(Modifier.height(16.dp))
+                Text(result.comment, style = MaterialTheme.typography.headlineSmall, color = Palette.accent)
+                Text(
+                    "Thời gian có giọng hát: ${result.singingPercent}%",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Palette.textSecondary,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            } else {
+                Text(
+                    "Chưa nghe thấy giọng hát",
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier.padding(vertical = 24.dp),
+                )
+                Text(
+                    "Kiểm tra micro trong Cài đặt → Chấm điểm.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Palette.textSecondary,
+                )
+            }
+            Spacer(Modifier.height(32.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TvButton(
+                    if (vm.queue.isEmpty()) "Xong" else "Hát bài tiếp",
+                    vm::dismissScore,
+                    icon = Icons.Filled.SkipNext,
+                    primary = true,
+                    focusRequester = nextFocus,
+                )
+                TvButton("Chọn bài", {
+                    vm.dismissScore()
+                    vm.fullscreen = false
+                }, icon = Icons.Filled.LibraryMusic)
+            }
         }
     }
 }

@@ -1,6 +1,11 @@
 package com.domik.karaoke.ui.screens
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,6 +20,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.ToggleOff
 import androidx.compose.material.icons.filled.ToggleOn
@@ -29,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -43,6 +52,10 @@ private enum class EditField { API_KEY, WIFI_NAME, WIFI_PASSWORD }
 @Composable
 fun SettingsScreen(vm: KaraokeViewModel) {
     var editing by remember { mutableStateOf<EditField?>(null) }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        vm.updateScoring(granted)
+        if (!granted) vm.messages.tryEmit("Chưa được cấp quyền micro nên không chấm điểm được")
+    }
 
     Column(
         Modifier
@@ -77,6 +90,26 @@ fun SettingsScreen(vm: KaraokeViewModel) {
             TvButton("Đổi mã kết nối", vm::regeneratePin, icon = Icons.Filled.Refresh)
         }
 
+        SectionTitle("Chấm điểm")
+        SettingCard(
+            title = "Chấm điểm khi hát",
+            description = "Thu giọng qua micro của TV/box (ví dụ micro USB, micro trên điều khiển) " +
+                "và cho điểm khi hết bài: hát đủ, hát đều thì điểm cao. " +
+                "Điểm mang tính vui là chính, không so với giọng ca sĩ gốc.\n" +
+                "Micro chỉ bật khi app đang mở, không lưu hay gửi âm thanh đi đâu.",
+            micLevel = if (vm.scoringEnabled) vm.micLevel else null,
+        ) {
+            TvButton(
+                if (vm.scoringEnabled) "Đang bật" else "Đang tắt",
+                {
+                    if (vm.scoringEnabled) vm.updateScoring(false)
+                    else micPermission.launch(Manifest.permission.RECORD_AUDIO)
+                },
+                icon = if (vm.scoringEnabled) Icons.Filled.Mic else Icons.Filled.MicOff,
+                primary = vm.scoringEnabled,
+            )
+        }
+
         SectionTitle("Tìm kiếm")
         SettingCard(
             title = "YouTube API key",
@@ -99,6 +132,12 @@ fun SettingsScreen(vm: KaraokeViewModel) {
             description = "Kết quả được lưu 12 giờ để tiết kiệm lượt tìm (quota).",
         ) {
             TvButton("Xóa bộ nhớ đệm", vm::clearSearchCache, icon = Icons.Filled.CleaningServices)
+        }
+        SettingCard(
+            title = "Lịch sử tìm kiếm",
+            description = "Các từ đã tìm gần đây hiện ra ngay khi mở ô tìm kiếm.",
+        ) {
+            TvButton("Xóa lịch sử tìm kiếm", vm::clearRecentQueries, icon = Icons.Filled.History)
         }
 
         SettingCard(
@@ -164,6 +203,7 @@ private fun SectionTitle(text: String) {
 private fun SettingCard(
     title: String,
     description: String,
+    micLevel: Float? = null,
     actions: (@Composable () -> Unit)? = null,
 ) {
     Column(
@@ -176,9 +216,36 @@ private fun SettingCard(
         Text(title, style = MaterialTheme.typography.titleSmall)
         Spacer(Modifier.height(2.dp))
         Text(description, color = Palette.textSecondary, style = MaterialTheme.typography.bodySmall)
+        if (micLevel != null) {
+            Spacer(Modifier.height(12.dp))
+            MicLevelBar(micLevel)
+        }
         if (actions != null) {
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { actions() }
+        }
+    }
+}
+
+/** Thanh mức âm micro, để thử xem micro có nghe thấy không. */
+@Composable
+private fun MicLevelBar(level: Float) {
+    Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text("Micro", style = MaterialTheme.typography.labelMedium, color = Palette.textSecondary)
+        Spacer(Modifier.padding(start = 12.dp))
+        Box(
+            Modifier
+                .weight(1f)
+                .height(8.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(Palette.background),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(level.coerceIn(0f, 1f))
+                    .background(if (level > 0.85f) Color(0xFFFFB74D) else Palette.primary),
+            )
         }
     }
 }

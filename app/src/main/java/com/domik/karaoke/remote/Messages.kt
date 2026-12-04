@@ -1,5 +1,6 @@
 package com.domik.karaoke.remote
 
+import com.domik.karaoke.data.Playlist
 import com.domik.karaoke.data.QueueItem
 import com.domik.karaoke.data.Song
 import kotlinx.serialization.Serializable
@@ -14,8 +15,12 @@ import kotlinx.serialization.Serializable
  *   {"type":"add"|"priority"|"playNow"|"favorite","song":{...}}
  *   {"type":"remove"|"moveTop"|"playItem","uid":123}
  *   {"type":"control","action":"togglePlay|next|restart|seekFwd|seekBack|fullscreen|shuffle|clear"}
+ *   {"type":"suggest","q":"...","reqId":1}
+ *   {"type":"playlistCreate","name":"...","song":{...}|null}
+ *   {"type":"playlistAdd","playlistId":1,"song":{...}}
+ *   {"type":"playlistQueue","playlistId":1}
  *
- * TV gửi: state, progress, searchResult, library, toast (các lớp bên dưới)
+ * TV gửi: state, progress, searchResult, suggestions, library, toast (các lớp bên dưới)
  */
 
 @Serializable
@@ -51,6 +56,14 @@ data class LibraryMsg(
     val type: String = "library",
     val favorites: List<Song>,
     val history: List<Song>,
+    val playlists: List<Playlist> = emptyList(),
+)
+
+@Serializable
+data class SuggestionsMsg(
+    val type: String = "suggestions",
+    val reqId: Int,
+    val items: List<String>,
 )
 
 @Serializable

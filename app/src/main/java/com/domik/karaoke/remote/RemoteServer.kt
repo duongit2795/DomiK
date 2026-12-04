@@ -125,6 +125,11 @@ class RemoteServer(
         scope.cancel()
     }
 
+    /** Gửi thông báo cho mọi điện thoại (ví dụ kết quả chấm điểm). */
+    fun broadcastToast(text: String) {
+        broadcast(json.encodeToString(ToastMsg.serializer(), ToastMsg(text = text)))
+    }
+
     /** Ngắt tất cả điện thoại (dùng khi đổi mã PIN). */
     fun disconnectAll() {
         clients.forEach { c ->
@@ -209,9 +214,42 @@ class RemoteServer(
 
             "search" -> handleSearch(c, obj)
 
-            "library" -> {
-                val msg = onMain { LibraryMsg(favorites = vm.favorites.toList(), history = vm.history.take(100)) }
-                c.sendMsg(LibraryMsg.serializer(), msg)
+            "library" -> sendLibrary(c)
+
+            "suggest" -> {
+                val q = obj.str("q").orEmpty().take(100)
+                val reqId = obj["reqId"]?.jsonPrimitive?.intOrNull ?: 0
+                // Chạy trên Main vì đọc danh sách từ khóa của TV; phần gọi mạng tự chuyển sang IO
+                val items = runCatching { withContext(Dispatchers.Main) { vm.suggestions(q) } }
+                    .getOrDefault(emptyList())
+                c.sendMsg(SuggestionsMsg.serializer(), SuggestionsMsg(reqId = reqId, items = items))
+            }
+
+            "playlistCreate" -> {
+                val name = obj.str("name").orEmpty()
+                val song = obj["song"]?.let {
+                    runCatching { json.decodeFromJsonElement(Song.serializer(), it) }.getOrNull()
+                }?.let(::sanitize)
+                val created = onMain { vm.createPlaylist(name, song) }
+                c.toast(if (created != null) "Đã tạo playlist \"${created.name}\"" else "Tên playlist không hợp lệ")
+                sendLibrary(c)
+            }
+
+            "playlistAdd" -> {
+                val id = obj["playlistId"]?.jsonPrimitive?.longOrNull ?: return
+                val song = obj["song"]?.let {
+                    runCatching { json.decodeFromJsonElement(Song.serializer(), it) }.getOrNull()
+                }?.let(::sanitize) ?: return c.toast("Bài hát không hợp lệ")
+                c.toast(onMain { vm.addToPlaylist(id, song) })
+                sendLibrary(c)
+            }
+
+            "playlistQueue" -> {
+                val id = obj["playlistId"]?.jsonPrimitive?.longOrNull ?: return
+                val songs = onMain { vm.playlist(id)?.songs.orEmpty() }
+                if (songs.isEmpty()) return c.toast("Playlist đang trống")
+                onMain { vm.queueSongs(songs, c.name) }
+                c.toast("Đã thêm ${songs.size} bài vào hàng chờ")
             }
 
             "add", "priority", "playNow", "favorite" -> {
@@ -240,10 +278,7 @@ class RemoteServer(
                     }
                 }
                 c.toast(reply)
-                if (type == "favorite") {
-                    val msg = onMain { LibraryMsg(favorites = vm.favorites.toList(), history = vm.history.take(100)) }
-                    c.sendMsg(LibraryMsg.serializer(), msg)
-                }
+                if (type == "favorite") sendLibrary(c)
             }
 
             "remove", "moveTop", "playItem" -> {
@@ -270,7 +305,7 @@ class RemoteServer(
     private fun handleControl(action: String?) {
         when (action) {
             "togglePlay" -> vm.togglePlay()
-            "next" -> vm.next()
+            "next" -> vm.skip()
             "restart" -> vm.restart()
             "seekFwd" -> vm.seekBy(10f)
             "seekBack" -> vm.seekBy(-10f)
@@ -280,6 +315,17 @@ class RemoteServer(
             "shuffle" -> vm.shuffleQueue()
             "clear" -> vm.clearQueue()
         }
+    }
+
+    private suspend fun sendLibrary(c: Client) {
+        val msg = onMain {
+            LibraryMsg(
+                favorites = vm.favorites.toList(),
+                history = vm.history.take(100),
+                playlists = vm.playlists.toList(),
+            )
+        }
+        c.sendMsg(LibraryMsg.serializer(), msg)
     }
 
     private suspend fun handleSearch(c: Client, obj: JsonObject) {

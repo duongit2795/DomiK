@@ -34,6 +34,19 @@ class Storage(context: Context) {
         get() = read(KEY_QUEUE, ListSerializer(QueueItem.serializer())) ?: emptyList()
         set(value) = write(KEY_QUEUE, ListSerializer(QueueItem.serializer()), value)
 
+    var playlists: List<Playlist>
+        get() = read(KEY_PLAYLISTS, ListSerializer(Playlist.serializer())) ?: emptyList()
+        set(value) = write(KEY_PLAYLISTS, ListSerializer(Playlist.serializer()), value)
+
+    /** Các từ khóa đã tìm gần đây (mới nhất trước), dùng cho gợi ý. */
+    var recentQueries: List<String>
+        get() = read(KEY_RECENT, ListSerializer(String.serializer())) ?: emptyList()
+        set(value) = write(KEY_RECENT, ListSerializer(String.serializer()), value)
+
+    var scoringEnabled: Boolean
+        get() = prefs.getBoolean(KEY_SCORING, false)
+        set(value) = prefs.edit().putBoolean(KEY_SCORING, value).apply()
+
     /** Tên và mật khẩu WiFi hiện dưới mã QR để khách vào mạng. */
     var wifiName: String
         get() = prefs.getString(KEY_WIFI_NAME, "") ?: ""
@@ -95,6 +108,9 @@ class Storage(context: Context) {
         private const val KEY_PIN = "remote_pin"
         private const val KEY_WIFI_NAME = "wifi_name"
         private const val KEY_WIFI_PASS = "wifi_password"
+        private const val KEY_PLAYLISTS = "playlists"
+        private const val KEY_RECENT = "recent_queries"
+        private const val KEY_SCORING = "scoring_enabled"
         private const val CACHE_TTL_MS = 12 * 60 * 60 * 1000L
         private const val MAX_CACHE = 40
     }

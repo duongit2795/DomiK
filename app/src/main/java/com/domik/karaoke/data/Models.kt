@@ -33,10 +33,33 @@ data class CachedSearch(
     val nextPageToken: String? = null,
 )
 
+/** Playlist do người dùng tự tạo. */
+@Serializable
+data class Playlist(
+    val id: Long,
+    val name: String,
+    val songs: List<Song> = emptyList(),
+)
+
+/** Kết quả chấm điểm một bài. score = null khi không nghe thấy giọng hát. */
+data class ScoreResult(
+    val score: Int?,
+    val comment: String,
+    val singingPercent: Int,
+    val songTitle: String,
+    val singer: String?,
+)
+
 enum class Screen(val label: String) {
     SEARCH("Tìm bài"),
     QUEUE("Hàng chờ"),
-    FAVORITES("Yêu thích"),
-    HISTORY("Đã hát"),
+    LIBRARY("Thư viện"),
     SETTINGS("Cài đặt"),
+}
+
+/** Mục đang chọn trong Thư viện. */
+sealed interface LibraryTab {
+    data object Favorites : LibraryTab
+    data object History : LibraryTab
+    data class PlaylistTab(val id: Long) : LibraryTab
 }

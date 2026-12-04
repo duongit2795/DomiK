@@ -7,6 +7,9 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
@@ -52,6 +55,23 @@ class YouTubeApi {
             }
             SearchPage(songs, res.nextPageToken)
         }
+
+    /**
+     * Gợi ý từ khóa của YouTube (giống ô tìm kiếm trên youtube.com).
+     * Không cần API key, không tốn quota. Đây là API không chính thức nên lỗi thì trả danh sách rỗng.
+     */
+    suspend fun suggest(query: String): List<String> = withContext(Dispatchers.IO) {
+        try {
+            val url = "https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&hl=vi&oe=utf-8&q=" +
+                enc(query)
+            json.parseToJsonElement(get(url)).jsonArray
+                .getOrNull(1)?.jsonArray
+                ?.mapNotNull { it.jsonPrimitive.contentOrNull }
+                .orEmpty()
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
 
     private fun fetchDurations(apiKey: String, ids: List<String>): Map<String, Int> {
         if (ids.isEmpty()) return emptyMap()

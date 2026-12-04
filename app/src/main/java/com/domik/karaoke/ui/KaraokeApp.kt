@@ -19,9 +19,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Search
@@ -30,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +48,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.domik.karaoke.KaraokeViewModel
 import com.domik.karaoke.data.Screen
@@ -58,8 +61,7 @@ import com.domik.karaoke.ui.components.TvClickable
 import com.domik.karaoke.ui.components.safeRequestFocus
 import com.domik.karaoke.ui.player.FullscreenOverlay
 import com.domik.karaoke.ui.player.YouTubePlayerHost
-import com.domik.karaoke.ui.screens.FavoritesScreen
-import com.domik.karaoke.ui.screens.HistoryScreen
+import com.domik.karaoke.ui.screens.LibraryScreen
 import com.domik.karaoke.ui.screens.QueueScreen
 import com.domik.karaoke.ui.screens.SearchScreen
 import com.domik.karaoke.ui.screens.SettingsScreen
@@ -78,10 +80,25 @@ private val MINI_CAPTION_HEIGHT = 40.dp
 @Composable
 fun KaraokeApp(vm: KaraokeViewModel = viewModel()) {
     val context = LocalContext.current
-    var dialogSong by remember { mutableStateOf<Song?>(null) }
+    // Bài đang mở hộp thoại + id playlist (nếu mở từ một playlist)
+    var dialogSong by remember { mutableStateOf<Pair<Song, Long?>?>(null) }
     val navFocus = remember { Screen.entries.associateWith { FocusRequester() } }
     val playing = vm.nowPlaying != null
     val showFullscreen = vm.fullscreen && playing
+
+    // Bật/tắt micro chấm điểm theo việc app có đang hiện trên màn hình hay không
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> vm.onAppVisibilityChanged(true)
+                Lifecycle.Event.ON_STOP -> vm.onAppVisibilityChanged(false)
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(Unit) {
         vm.messages.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
@@ -106,7 +123,7 @@ fun KaraokeApp(vm: KaraokeViewModel = viewModel()) {
         }
     }
 
-    val onSongClick: (Song) -> Unit = { dialogSong = it }
+    val onSongClick: (Song) -> Unit = { dialogSong = it to null }
 
     Box(Modifier.fillMaxSize().background(Palette.background)) {
         Row(Modifier.fillMaxSize()) {
@@ -115,8 +132,7 @@ fun KaraokeApp(vm: KaraokeViewModel = viewModel()) {
                 when (vm.screen) {
                     Screen.SEARCH -> SearchScreen(vm, onSongClick)
                     Screen.QUEUE -> QueueScreen(vm)
-                    Screen.FAVORITES -> FavoritesScreen(vm, onSongClick)
-                    Screen.HISTORY -> HistoryScreen(vm, onSongClick)
+                    Screen.LIBRARY -> LibraryScreen(vm) { song, playlistId -> dialogSong = song to playlistId }
                     Screen.SETTINGS -> SettingsScreen(vm)
                 }
             }
@@ -137,8 +153,8 @@ fun KaraokeApp(vm: KaraokeViewModel = viewModel()) {
 
         if (showFullscreen) FullscreenOverlay(vm)
 
-        dialogSong?.let { song ->
-            SongActionDialog(song, vm) { dialogSong = null }
+        dialogSong?.let { (song, playlistId) ->
+            SongActionDialog(song, vm, playlistId) { dialogSong = null }
         }
     }
 }
@@ -312,10 +328,10 @@ private fun NavItem(
 
 private const val MAX_UP_NEXT = 5
 
+@Suppress("DEPRECATION") // Icons.Filled.QueueMusic
 private fun Screen.icon(): ImageVector = when (this) {
     Screen.SEARCH -> Icons.Filled.Search
-    Screen.QUEUE -> Icons.Filled.LibraryMusic
-    Screen.FAVORITES -> Icons.Filled.Favorite
-    Screen.HISTORY -> Icons.Filled.History
+    Screen.QUEUE -> Icons.Filled.QueueMusic
+    Screen.LIBRARY -> Icons.Filled.LibraryMusic
     Screen.SETTINGS -> Icons.Filled.Settings
 }

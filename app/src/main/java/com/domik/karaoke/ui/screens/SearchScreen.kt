@@ -198,6 +198,7 @@ fun SearchScreen(vm: KaraokeViewModel, onSongClick: (Song) -> Unit) {
                 vm.search(it)
             },
             onDismiss = { showInput = false },
+            suggestions = vm::suggestions,
         )
     }
 }
