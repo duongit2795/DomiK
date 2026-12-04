@@ -94,6 +94,10 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var pin by mutableStateOf(storage.pin)
         private set
+    var wifiName by mutableStateOf(storage.wifiName)
+        private set
+    var wifiPassword by mutableStateOf(storage.wifiPassword)
+        private set
     private var serverPort = 0
     private val remote = RemoteServer(this, app)
 
@@ -218,7 +222,7 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun newItem(song: Song, by: String?) = QueueItem(uidGen.incrementAndGet(), song, by)
 
-    private fun byPrefix(by: String?) = if (by != null) "📱 $by: " else ""
+    private fun byPrefix(by: String?) = if (by != null) "$by: " else ""
 
     /** Hát ngay bài này (bài đang hát sẽ bị thay thế). [by] = tên người chọn từ điện thoại. */
     fun playNow(song: Song, by: String? = null) {
@@ -421,7 +425,7 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onPhonesChanged(count: Int) {
-        if (count > connectedPhones) messages.tryEmit("📱 Có điện thoại vừa kết nối")
+        if (count > connectedPhones) messages.tryEmit("Có điện thoại vừa kết nối")
         connectedPhones = count
     }
 
@@ -431,6 +435,13 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
         serverUrl = ip?.let { "http://$it:$serverPort" }
         if (ip == null) serverError = "TV chưa kết nối mạng (Wi-Fi hoặc dây mạng)"
         else if (serverError?.startsWith("TV chưa kết nối") == true) serverError = null
+    }
+
+    fun updateWifi(name: String, password: String) {
+        storage.wifiName = name
+        storage.wifiPassword = password
+        wifiName = storage.wifiName
+        wifiPassword = storage.wifiPassword
     }
 
     /** Đổi mã PIN: mọi điện thoại đang kết nối sẽ bị ngắt và phải quét mã mới. */

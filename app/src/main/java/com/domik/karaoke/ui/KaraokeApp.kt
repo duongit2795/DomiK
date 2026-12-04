@@ -20,10 +20,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -52,12 +52,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.domik.karaoke.KaraokeViewModel
 import com.domik.karaoke.data.Screen
 import com.domik.karaoke.data.Song
+import com.domik.karaoke.ui.components.ConnectCard
 import com.domik.karaoke.ui.components.SongActionDialog
 import com.domik.karaoke.ui.components.TvClickable
 import com.domik.karaoke.ui.components.safeRequestFocus
 import com.domik.karaoke.ui.player.FullscreenOverlay
 import com.domik.karaoke.ui.player.YouTubePlayerHost
-import com.domik.karaoke.ui.screens.ConnectScreen
 import com.domik.karaoke.ui.screens.FavoritesScreen
 import com.domik.karaoke.ui.screens.HistoryScreen
 import com.domik.karaoke.ui.screens.QueueScreen
@@ -65,17 +65,23 @@ import com.domik.karaoke.ui.screens.SearchScreen
 import com.domik.karaoke.ui.screens.SettingsScreen
 import com.domik.karaoke.ui.theme.Palette
 
-private val RAIL_WIDTH = 240.dp
-private val RAIL_PADDING = 20.dp
-private val MINI_PLAYER_HEIGHT = 112.dp // 16:9 của chiều rộng 200dp
-private val NOW_PLAYING_TEXT_HEIGHT = 44.dp
+private val RAIL_WIDTH = 220.dp
+private val RAIL_PADDING = 16.dp
+
+// Cột bên phải khi đang hát: danh sách "Tiếp theo" + video thu nhỏ ở góc dưới phải
+private val PANEL_WIDTH = 352.dp
+private val PANEL_PADDING = 16.dp
+private val MINI_WIDTH = PANEL_WIDTH - PANEL_PADDING * 2 // 320dp
+private val MINI_HEIGHT = 180.dp // 16:9
+private val MINI_CAPTION_HEIGHT = 40.dp
 
 @Composable
 fun KaraokeApp(vm: KaraokeViewModel = viewModel()) {
     val context = LocalContext.current
     var dialogSong by remember { mutableStateOf<Song?>(null) }
     val navFocus = remember { Screen.entries.associateWith { FocusRequester() } }
-    val showFullscreen = vm.fullscreen && vm.nowPlaying != null
+    val playing = vm.nowPlaying != null
+    val showFullscreen = vm.fullscreen && playing
 
     LaunchedEffect(Unit) {
         vm.messages.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
@@ -89,10 +95,9 @@ fun KaraokeApp(vm: KaraokeViewModel = viewModel()) {
         }
     }
 
-    // Nút Back ở màn hình chọn bài
     BackHandler(enabled = !showFullscreen) {
         when {
-            vm.nowPlaying != null -> vm.fullscreen = true
+            playing -> vm.fullscreen = true
             vm.screen != Screen.SEARCH -> {
                 vm.screen = Screen.SEARCH
                 navFocus.getValue(Screen.SEARCH).safeRequestFocus()
@@ -110,23 +115,23 @@ fun KaraokeApp(vm: KaraokeViewModel = viewModel()) {
                 when (vm.screen) {
                     Screen.SEARCH -> SearchScreen(vm, onSongClick)
                     Screen.QUEUE -> QueueScreen(vm)
-                    Screen.CONNECT -> ConnectScreen(vm)
                     Screen.FAVORITES -> FavoritesScreen(vm, onSongClick)
                     Screen.HISTORY -> HistoryScreen(vm, onSongClick)
                     Screen.SETTINGS -> SettingsScreen(vm)
                 }
             }
+            if (playing) NowPlayingPanel(vm)
         }
 
-        // Chỉ có một trình phát: phóng to khi hát, thu nhỏ vào góc trái khi chọn bài
+        // Chỉ có MỘT trình phát: phóng to khi hát, thu nhỏ vào góc dưới phải khi chọn bài
         val playerModifier = when {
             showFullscreen -> Modifier.fillMaxSize()
-            vm.nowPlaying != null -> Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = RAIL_PADDING, bottom = RAIL_PADDING + NOW_PLAYING_TEXT_HEIGHT)
-                .size(RAIL_WIDTH - RAIL_PADDING * 2, MINI_PLAYER_HEIGHT)
-                .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp))
-            else -> Modifier.align(Alignment.BottomStart).size(1.dp)
+            playing -> Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = PANEL_PADDING, bottom = PANEL_PADDING + MINI_CAPTION_HEIGHT)
+                .size(MINI_WIDTH, MINI_HEIGHT)
+                .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
+            else -> Modifier.align(Alignment.BottomEnd).size(1.dp)
         }
         YouTubePlayerHost(vm, playerModifier.background(Color.Black))
 
@@ -152,18 +157,21 @@ private fun NavRail(vm: KaraokeViewModel, navFocus: Map<Screen, FocusRequester>)
             .focusGroup(),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
-            Icon(Icons.Filled.Mic, contentDescription = null, tint = Palette.primary, modifier = Modifier.size(30.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(start = 8.dp, bottom = 12.dp),
+        ) {
+            Icon(Icons.Filled.Mic, contentDescription = null, tint = Palette.primary, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(8.dp))
-            Text("DomiK", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
-            Text(" Karaoke", style = MaterialTheme.typography.titleSmall, color = Palette.accent)
+            Text("DomiK", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(" Karaoke", style = MaterialTheme.typography.titleLarge, color = Palette.textSecondary)
         }
 
         Screen.entries.forEach { screen ->
-            val label = when {
-                screen == Screen.QUEUE && vm.queue.isNotEmpty() -> "${screen.label} (${vm.queue.size})"
-                screen == Screen.CONNECT && vm.connectedPhones > 0 -> "${screen.label} (${vm.connectedPhones})"
-                else -> screen.label
+            val label = if (screen == Screen.QUEUE && vm.queue.isNotEmpty()) {
+                "${screen.label} (${vm.queue.size})"
+            } else {
+                screen.label
             }
             NavItem(
                 icon = screen.icon(),
@@ -176,36 +184,90 @@ private fun NavRail(vm: KaraokeViewModel, navFocus: Map<Screen, FocusRequester>)
 
         Spacer(Modifier.weight(1f))
 
-        vm.nowPlaying?.let { playing ->
-            // Thẻ "đang phát": video mini được vẽ đè lên phần trên của thẻ này
-            TvClickable(
-                onClick = { vm.fullscreen = true },
-                modifier = Modifier.fillMaxWidth(),
-                focusedScale = 1f,
-            ) { focused ->
-                Column {
-                    Spacer(Modifier.height(MINI_PLAYER_HEIGHT))
-                    Column(
-                        Modifier
-                            .height(NOW_PLAYING_TEXT_HEIGHT)
-                            .fillMaxWidth()
-                            .padding(horizontal = 10.dp),
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(
-                            if (focused) "▶ Bấm OK để hát toàn màn hình" else playing.song.title,
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (focused) Palette.accent else Palette.textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            if (vm.isPlaying) "Đang phát" else "Tạm dừng",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Palette.textSecondary,
-                        )
+        // Mã QR + WiFi + mã kết nối cho điện thoại
+        ConnectCard(vm, Modifier.fillMaxWidth())
+    }
+}
+
+/** Cột bên phải khi đang hát: các bài tiếp theo ở trên, video thu nhỏ ở dưới. */
+@Composable
+private fun NowPlayingPanel(vm: KaraokeViewModel) {
+    val current = vm.nowPlaying ?: return
+    Column(
+        Modifier
+            .width(PANEL_WIDTH)
+            .fillMaxHeight()
+            .background(Palette.rail)
+            .padding(PANEL_PADDING),
+    ) {
+        Text("Tiếp theo", style = MaterialTheme.typography.titleSmall, color = Palette.textSecondary)
+        Spacer(Modifier.height(8.dp))
+        if (vm.queue.isEmpty()) {
+            Text(
+                "Hàng chờ trống. Chọn bài để hát tiếp.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Palette.textSecondary,
+            )
+        }
+        vm.queue.take(MAX_UP_NEXT).forEachIndexed { index, item ->
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .height(42.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    "${index + 1}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Palette.textSecondary,
+                    modifier = Modifier.width(22.dp),
+                )
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        item.song.title,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    item.addedBy?.let {
+                        Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.accent, maxLines = 1)
                     }
                 }
+            }
+        }
+        if (vm.queue.size > MAX_UP_NEXT) {
+            Text(
+                "+${vm.queue.size - MAX_UP_NEXT} bài nữa",
+                style = MaterialTheme.typography.labelSmall,
+                color = Palette.textSecondary,
+            )
+        }
+
+        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(MINI_HEIGHT)) // video được vẽ đè lên đúng chỗ này
+
+        TvClickable(
+            onClick = { vm.fullscreen = true },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(MINI_CAPTION_HEIGHT),
+            shape = RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp),
+            focusedScale = 1f,
+        ) { focused ->
+            Row(
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (focused) "Hát toàn màn hình" else current.song.title,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(Icons.Filled.Fullscreen, contentDescription = "Toàn màn hình", modifier = Modifier.size(18.dp))
             }
         }
     }
@@ -221,37 +283,38 @@ private fun NavItem(
 ) {
     TvClickable(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(44.dp),
-        shape = RoundedCornerShape(22.dp),
-        focusedScale = 1.03f,
-        containerColor = if (selected) Palette.primary.copy(alpha = 0.22f) else Color.Transparent,
+        modifier = Modifier.fillMaxWidth().height(40.dp),
+        shape = RoundedCornerShape(8.dp),
+        focusedScale = 1f,
+        containerColor = if (selected) Palette.surface else Color.Transparent,
         focusRequester = focusRequester,
     ) { focused ->
         Row(
-            Modifier.fillMaxSize().padding(horizontal = 16.dp),
+            Modifier.fillMaxSize().padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 icon,
                 contentDescription = null,
-                tint = if (selected || focused) Palette.primary else Palette.textSecondary,
-                modifier = Modifier.size(22.dp),
+                tint = if (selected) Palette.primary else if (focused) Palette.textPrimary else Palette.textSecondary,
+                modifier = Modifier.size(20.dp),
             )
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Text(
                 label,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (selected || focused) Palette.textPrimary else Palette.textSecondary,
             )
         }
     }
 }
 
+private const val MAX_UP_NEXT = 5
+
 private fun Screen.icon(): ImageVector = when (this) {
     Screen.SEARCH -> Icons.Filled.Search
     Screen.QUEUE -> Icons.Filled.LibraryMusic
-    Screen.CONNECT -> Icons.Filled.PhoneAndroid
     Screen.FAVORITES -> Icons.Filled.Favorite
     Screen.HISTORY -> Icons.Filled.History
     Screen.SETTINGS -> Icons.Filled.Settings

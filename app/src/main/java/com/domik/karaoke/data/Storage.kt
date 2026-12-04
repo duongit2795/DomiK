@@ -34,6 +34,15 @@ class Storage(context: Context) {
         get() = read(KEY_QUEUE, ListSerializer(QueueItem.serializer())) ?: emptyList()
         set(value) = write(KEY_QUEUE, ListSerializer(QueueItem.serializer()), value)
 
+    /** Tên và mật khẩu WiFi hiện dưới mã QR để khách vào mạng. */
+    var wifiName: String
+        get() = prefs.getString(KEY_WIFI_NAME, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_WIFI_NAME, value.trim()).apply()
+
+    var wifiPassword: String
+        get() = prefs.getString(KEY_WIFI_PASS, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_WIFI_PASS, value.trim()).apply()
+
     /** Mã PIN 4 số để điện thoại kết nối (giữ nguyên giữa các lần mở app). */
     val pin: String
         get() = prefs.getString(KEY_PIN, null) ?: regeneratePin()
@@ -84,6 +93,8 @@ class Storage(context: Context) {
         private const val KEY_QUEUE = "queue"
         private const val KEY_CACHE = "search_cache"
         private const val KEY_PIN = "remote_pin"
+        private const val KEY_WIFI_NAME = "wifi_name"
+        private const val KEY_WIFI_PASS = "wifi_password"
         private const val CACHE_TTL_MS = 12 * 60 * 60 * 1000L
         private const val MAX_CACHE = 40
     }

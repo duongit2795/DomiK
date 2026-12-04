@@ -11,7 +11,7 @@ App karaoke chạy trên Android TV / Android Box. Tìm và phát video karaoke 
 | Hàng chờ | Thêm bài, **ưu tiên** (hát kế tiếp), đưa lên đầu, xóa, trộn bài, xóa hết |
 | Hát | Toàn màn hình, thanh điều khiển tự ẩn: hát lại, tua ±10s, tạm dừng, **bài tiếp** |
 | Bài tiếp theo | Luôn hiện ở góc trên khi đang hát |
-| Video mini | Bấm Back khi đang hát: nhạc vẫn chạy ở góc trái, vừa hát vừa chọn bài |
+| Video mini | Bấm Back khi đang hát: video thu nhỏ ở góc dưới phải, phía trên là danh sách bài tiếp theo |
 | Yêu thích / Đã hát | Lưu lại trên TV |
 | Tự chuyển bài | Hết bài tự chuyển bài tiếp; video bị chặn nhúng thì tự bỏ qua |
 | Lưu hàng chờ | Tắt app mở lại vẫn còn hàng chờ |
@@ -50,10 +50,10 @@ App karaoke chạy trên Android TV / Android Box. Tìm và phát video karaoke 
 ## Kết nối điện thoại
 
 1. Điện thoại và TV dùng **chung một mạng Wi-Fi** (TV cắm dây mạng cùng modem cũng được).
-2. Trên TV vào mục **Kết nối ĐT**, dùng Camera hoặc Zalo quét mã QR. Mã QR nhỏ cũng hiện ở góc màn hình khi đang hát.
+2. Quét mã QR ở góc dưới menu bên trái TV bằng Camera hoặc Zalo. Mã QR cũng hiện khi bấm phím lúc đang hát. Dưới mã QR có tên WiFi, mật khẩu WiFi (đặt trong **Cài đặt**) và mã kết nối.
 3. Điện thoại mở trang chọn bài: tìm bài, bấm **＋** để thêm vào hàng chờ, xem và sắp xếp hàng chờ, điều khiển phát/dừng/bài tiếp.
 
-Cách hoạt động: app TV chạy một web server nhỏ (Ktor) ở cổng 8080. Điện thoại mở trang web từ TV và nói chuyện qua WebSocket. Có **mã PIN 4 số** để hàng xóm dùng chung Wi-Fi không vào được. Đổi PIN trong mục Kết nối ĐT thì mọi điện thoại đang kết nối bị ngắt.
+Cách hoạt động: app TV chạy một web server nhỏ (Ktor) ở cổng 8080. Điện thoại mở trang web từ TV và nói chuyện qua WebSocket. Có **mã PIN 4 số** để hàng xóm dùng chung Wi-Fi không vào được. Đổi mã trong **Cài đặt** thì mọi điện thoại đang kết nối bị ngắt.
 
 Thử trên máy ảo: chạy `adb forward tcp:8080 tcp:8080`, rồi mở `http://localhost:8080/?k=<PIN>` trên trình duyệt máy tính.
 
@@ -77,7 +77,7 @@ app/src/main/java/com/domik/karaoke/
     ├── KaraokeApp.kt            # Bố cục chính + menu trái + video mini
     ├── components/              # Nút/thẻ điều khiển bằng remote, hộp thoại
     ├── player/                  # Trình phát YouTube + lớp điều khiển toàn màn hình
-    └── screens/                 # Tìm bài, Hàng chờ, Kết nối ĐT, Yêu thích, Đã hát, Cài đặt
+    └── screens/                 # Tìm bài, Hàng chờ, Yêu thích, Đã hát, Cài đặt
 app/src/main/assets/web/index.html  # Trang chọn bài trên điện thoại
 ```
 

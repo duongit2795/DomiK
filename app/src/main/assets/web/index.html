@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0E0B1A">
+<meta name="theme-color" content="#14171B">
 <title>DomiK Karaoke – Chọn bài</title>
 <style>
   :root {
-    --bg: #0E0B1A; --rail: #15112A; --surface: #221C3D; --surface2: #2E2652;
-    --primary: #FF3D7F; --accent: #FFC740; --text: #F5F3FF; --muted: #B3ACD1;
+    --bg: #0E1013; --rail: #14171B; --surface: #1B1F25; --surface2: #2B313A;
+    --primary: #4C8DFF; --accent: #9DBEFF; --text: #ECEEF1; --muted: #8B93A1;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; background: var(--bg); color: var(--text);
@@ -20,8 +20,8 @@
 
   header { position: sticky; top: 0; z-index: 5; background: var(--rail);
     display: flex; align-items: center; gap: 10px; padding: 12px 14px; padding-top: max(12px, env(safe-area-inset-top)); }
-  .brand { font-weight: 900; font-size: 18px; flex: 1; }
-  .brand span { color: var(--accent); font-weight: 600; font-size: 14px; }
+  .brand { font-weight: 700; font-size: 18px; flex: 1; }
+  .brand span { color: var(--muted); font-weight: 400; }
   .chip { font-size: 13px; padding: 6px 12px; background: var(--surface2); }
   .dot { width: 10px; height: 10px; border-radius: 50%; background: #777; }
   .dot.on { background: #3DDC84; } .dot.off { background: #FF5252; } .dot.connecting { background: var(--accent); }
@@ -47,22 +47,22 @@
   .cats button { white-space: nowrap; font-size: 13px; }
 
   .list { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
-  .item { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: 14px; padding: 8px; }
+  .item { display: flex; align-items: center; gap: 10px; background: var(--surface); border-radius: 10px; padding: 8px; }
   .item img { width: 104px; height: 58px; object-fit: cover; border-radius: 8px; background: #000; flex: none; }
   .item .meta { flex: 1; min-width: 0; }
   .title { font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2;
     -webkit-box-orient: vertical; overflow: hidden; }
   .sub { color: var(--muted); font-size: 12px; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .by { color: var(--primary); }
+  .by { color: var(--accent); }
   .icon { width: 40px; height: 40px; padding: 0; flex: none; font-size: 18px; background: var(--surface2); }
   .icon.add { background: var(--primary); font-size: 22px; font-weight: 700; }
   #queueList .item { gap: 8px; }
   #queueList .item img { width: 72px; height: 40px; }
   #queueList .icon { width: 36px; height: 36px; font-size: 15px; }
-  .num { width: 22px; text-align: center; color: var(--accent); font-weight: 800; flex: none; }
+  .num { width: 22px; text-align: center; color: var(--muted); font-weight: 600; flex: none; }
 
-  .now { background: linear-gradient(135deg, #FF3D7F44, #221C3D); border: 1px solid #FF3D7F66; }
-  .label { font-size: 11px; color: var(--primary); font-weight: 800; letter-spacing: .5px; }
+  .now { border: 1px solid #4C8DFF66; }
+  .label { font-size: 11px; color: var(--accent); font-weight: 700; letter-spacing: .5px; }
   .row-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
   .empty { text-align: center; color: var(--muted); padding: 40px 16px; line-height: 1.6; }
   .more { display: block; margin: 14px auto; }
@@ -70,7 +70,7 @@
     border-radius: 50%; animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 
-  footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: #15112Af2; backdrop-filter: blur(8px);
+  footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; background: #14171Bf2; backdrop-filter: blur(8px);
     border-top: 1px solid #ffffff14; padding: 10px 12px; padding-bottom: max(10px, env(safe-area-inset-bottom)); }
   .np-title { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .np-sub { font-size: 12px; color: var(--muted); }
@@ -99,8 +99,8 @@
 </head>
 <body>
 <header>
-  <div class="brand">🎤 DomiK <span>Karaoke</span></div>
-  <button id="nameBtn" class="chip">👤 Khách</button>
+  <div class="brand">DomiK <span>Karaoke</span></div>
+  <button id="nameBtn" class="chip">Khách</button>
   <span id="conn" class="dot connecting" title="Kết nối"></span>
 </header>
 
@@ -128,8 +128,8 @@
   <section id="tab-queue" class="hidden">
     <div id="nowCard"></div>
     <div class="row-actions">
-      <button id="shuffleBtn">🔀 Trộn bài</button>
-      <button id="clearBtn">🗑 Xóa hết</button>
+      <button id="shuffleBtn">Trộn bài</button>
+      <button id="clearBtn">Xóa hết</button>
     </div>
     <div id="queueList" class="list"></div>
   </section>
@@ -148,7 +148,7 @@
     <button data-ctrl="togglePlay" id="ppBtn" class="main" title="Phát/Dừng">⏸</button>
     <button data-ctrl="seekFwd" title="Tới 10 giây">+10s</button>
     <button data-ctrl="next" title="Bài tiếp">⏭</button>
-    <button data-ctrl="fullscreen" title="Toàn màn hình trên TV">📺</button>
+    <button data-ctrl="fullscreen" title="Toàn màn hình trên TV">⛶</button>
   </div>
 </footer>
 
@@ -284,13 +284,13 @@
   function songRow(song, extra = '') {
     songs.set(song.id, song);
     const fav = state.favoriteIds.includes(song.id);
-    const sub = [song.channel, song.durationSec ? fmt(song.durationSec) : '', fav ? '❤️' : '']
+    const sub = [song.channel, song.durationSec ? fmt(song.durationSec) : '', fav ? '♥' : '']
       .filter(Boolean).map(esc).join(' · ');
     return `<div class="item" data-id="${esc(song.id)}">
       <img src="${esc(song.thumbnail)}" loading="lazy" alt="">
       <div class="meta"><div class="title">${esc(song.title)}</div><div class="sub">${sub}</div></div>
       ${extra}
-      <button class="icon add" data-act="add" aria-label="Thêm vào hàng chờ">＋</button>
+      <button class="icon add" data-act="add" aria-label="Thêm vào hàng chờ">+</button>
     </div>`;
   }
 
@@ -298,7 +298,7 @@
     const el = $('#results');
     if (!search.songs.length) {
       el.innerHTML = search.loading ? '<div class="spinner"></div>'
-        : `<div class="empty">${error ? esc(error) : 'Gõ tên bài hát hoặc chọn thể loại ở trên.<br>Bấm ＋ để thêm vào hàng chờ trên TV.'}</div>`;
+        : `<div class="empty">${error ? esc(error) : 'Gõ tên bài hát hoặc chọn thể loại ở trên.<br>Bấm + để thêm vào hàng chờ trên TV.'}</div>`;
     } else {
       el.innerHTML = search.songs.map(s => songRow(s)).join('') + (search.loading ? '<div class="spinner"></div>' : '');
     }
@@ -318,7 +318,7 @@
         <div class="num">${i + 1}</div>
         <img src="${esc(it.song.thumbnail)}" loading="lazy" alt="">
         <div class="meta"><div class="title">${esc(it.song.title)}</div>
-          <div class="sub">${it.addedBy ? `<span class="by">👤 ${esc(it.addedBy)}</span> · ` : ''}${esc(it.song.channel)}</div></div>
+          <div class="sub">${it.addedBy ? `<span class="by">${esc(it.addedBy)}</span> · ` : ''}${esc(it.song.channel)}</div></div>
         ${i > 0 ? '<button class="icon" data-q="moveTop" aria-label="Ưu tiên">⬆</button>' : ''}
         <button class="icon" data-q="playItem" aria-label="Hát ngay">▶</button>
         <button class="icon" data-q="remove" aria-label="Xóa">✕</button>
@@ -330,7 +330,7 @@
     const np = state.nowPlaying;
     $('#player').classList.toggle('hidden', !np);
     if (!np) return;
-    $('#npTitle').textContent = '🎤 ' + np.song.title;
+    $('#npTitle').textContent = np.song.title;
     $('#ppBtn').textContent = state.playing ? '⏸' : '▶';
   }
 
@@ -383,11 +383,11 @@
       <div class="title">${esc(song.title)}</div>
       <div class="sub">${esc(song.channel)}</div>
       ${idle
-        ? '<button class="primary" data-a="playNow">▶ Hát ngay</button>'
-        : `<button class="primary" data-a="add">＋ Thêm vào hàng chờ</button>
-           <button data-a="priority">⬆ Ưu tiên (hát kế tiếp)</button>
-           <button data-a="playNow">▶ Hát ngay (bỏ bài đang hát)</button>`}
-      <button data-a="favorite">${fav ? '💔 Bỏ yêu thích' : '❤️ Thêm vào yêu thích'}</button>
+        ? '<button class="primary" data-a="playNow">Hát ngay</button>'
+        : `<button class="primary" data-a="add">Thêm vào hàng chờ</button>
+           <button data-a="priority">Ưu tiên (hát kế tiếp)</button>
+           <button data-a="playNow">Hát ngay (bỏ bài đang hát)</button>`}
+      <button data-a="favorite">${fav ? 'Bỏ yêu thích' : 'Thêm vào yêu thích'}</button>
       <button data-a="close">Đóng</button>
     </div>`;
     back.addEventListener('click', e => {
@@ -434,7 +434,7 @@
       localStorage.setItem('domik_name', myName);
       send({ type: 'hello', name: myName }, true);
     }
-    $('#nameBtn').textContent = '👤 ' + (myName || 'Khách');
+    $('#nameBtn').textContent = myName || 'Khách';
   }
   $('#nameBtn').addEventListener('click', askName);
 
@@ -458,7 +458,7 @@
   }
 
   // ---------- Bắt đầu ----------
-  $('#nameBtn').textContent = '👤 ' + (myName || 'Khách');
+  $('#nameBtn').textContent = myName || 'Khách';
   renderResults();
   renderQueue();
   if (!myName) askName().then(connect); else connect();

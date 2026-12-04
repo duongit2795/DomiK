@@ -54,10 +54,10 @@ fun TvClickable(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(12.dp),
-    focusedScale: Float = 1.05f,
+    focusedScale: Float = 1.03f,
     containerColor: Color = Palette.surface,
     focusedContainerColor: Color = Palette.surfaceFocused,
-    borderColor: Color = Palette.primary,
+    borderColor: Color = Palette.focusBorder,
     focusRequester: FocusRequester? = null,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
@@ -74,7 +74,7 @@ fun TvClickable(
             }
             .clip(shape)
             .background(if (focused) focusedContainerColor else containerColor)
-            .then(if (focused) Modifier.border(3.dp, borderColor, shape) else Modifier)
+            .then(if (focused) Modifier.border(2.dp, borderColor, shape) else Modifier)
             .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     ) {
         content(focused)
@@ -94,9 +94,8 @@ fun TvButton(
         onClick = onClick,
         modifier = modifier,
         shape = RoundedCornerShape(50),
-        containerColor = if (primary) Palette.primary.copy(alpha = 0.8f) else Palette.surface,
+        containerColor = if (primary) Palette.primary.copy(alpha = 0.85f) else Palette.surface,
         focusedContainerColor = if (primary) Palette.primary else Palette.surfaceFocused,
-        borderColor = if (primary) Color.White else Palette.primary,
         focusRequester = focusRequester,
     ) {
         Row(
@@ -107,7 +106,7 @@ fun TvButton(
                 Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
             }
-            Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Medium)
         }
     }
 }
@@ -125,7 +124,7 @@ fun TvIconButton(
         onClick = onClick,
         modifier = modifier.size(size),
         shape = CircleShape,
-        focusedScale = 1.12f,
+        focusedScale = 1.08f,
         focusRequester = focusRequester,
     ) {
         Icon(

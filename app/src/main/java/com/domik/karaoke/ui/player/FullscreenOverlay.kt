@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -57,7 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.domik.karaoke.KaraokeViewModel
-import com.domik.karaoke.ui.components.QrCode
+import com.domik.karaoke.ui.components.ConnectCard
 import com.domik.karaoke.ui.components.TvButton
 import com.domik.karaoke.ui.components.TvIconButton
 import com.domik.karaoke.ui.components.formatTime
@@ -145,11 +146,11 @@ fun FullscreenOverlay(vm: KaraokeViewModel) {
                     .align(Alignment.TopEnd)
                     .padding(24.dp)
                     .widthIn(max = 420.dp)
-                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                    .background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Tiếp theo: ", color = Palette.accent, style = MaterialTheme.typography.labelLarge)
+                Text("Tiếp theo  ", color = Palette.textSecondary, style = MaterialTheme.typography.labelLarge)
                 Text(
                     next.song.title,
                     style = MaterialTheme.typography.labelLarge,
@@ -158,9 +159,9 @@ fun FullscreenOverlay(vm: KaraokeViewModel) {
                 )
                 next.addedBy?.let {
                     Text(
-                        "  · $it",
+                        "  ·  $it",
                         style = MaterialTheme.typography.labelLarge,
-                        color = Palette.primary,
+                        color = Palette.accent,
                         maxLines = 1,
                     )
                 }
@@ -174,21 +175,17 @@ fun FullscreenOverlay(vm: KaraokeViewModel) {
             }
         }
 
-        // Mã QR nhỏ để người khác quét chọn bài (hiện cùng thanh điều khiển)
-        val phoneUrl = vm.phoneUrl
-        if (controlsVisible && phoneUrl != null) {
-            Column(
+        // Mã QR + WiFi để người khác quét chọn bài (hiện cùng thanh điều khiển)
+        if (controlsVisible) {
+            ConnectCard(
+                vm,
                 Modifier
                     .align(Alignment.TopStart)
                     .padding(24.dp)
-                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                    .padding(10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                QrCode(phoneUrl, Modifier.size(110.dp))
-                Spacer(Modifier.height(6.dp))
-                Text("Quét để chọn bài", style = MaterialTheme.typography.labelMedium)
-            }
+                    .width(180.dp),
+                qrSize = 110.dp,
+                background = Color.Black.copy(alpha = 0.7f),
+            )
         }
 
         // Biểu tượng tạm dừng
@@ -230,7 +227,7 @@ private fun ControlsPanel(vm: KaraokeViewModel, playFocus: FocusRequester) {
         Text(
             song.title,
             style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

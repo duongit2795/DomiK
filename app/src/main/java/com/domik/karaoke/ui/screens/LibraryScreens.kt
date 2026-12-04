@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material3.MaterialTheme
@@ -58,11 +59,9 @@ private fun LibraryScreen(
 ) {
     Column(Modifier.fillMaxSize().padding(start = 24.dp, end = 24.dp, top = 24.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "$title (${songs.size})",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-            )
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.width(8.dp))
+            Text("${songs.size} bài", color = Palette.textSecondary, style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.weight(1f))
             action()
         }
@@ -72,7 +71,7 @@ private fun LibraryScreen(
                 Text(
                     emptyText,
                     color = Palette.textSecondary,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     modifier = Modifier.align(Alignment.Center),
                 )
             }

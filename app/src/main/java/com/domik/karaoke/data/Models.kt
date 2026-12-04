@@ -36,7 +36,6 @@ data class CachedSearch(
 enum class Screen(val label: String) {
     SEARCH("Tìm bài"),
     QUEUE("Hàng chờ"),
-    CONNECT("Kết nối ĐT"),
     FAVORITES("Yêu thích"),
     HISTORY("Đã hát"),
     SETTINGS("Cài đặt"),

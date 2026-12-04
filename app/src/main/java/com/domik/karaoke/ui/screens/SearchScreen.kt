@@ -104,8 +104,8 @@ fun SearchScreen(vm: KaraokeViewModel, onSongClick: (Song) -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TvClickable(
                 onClick = { showInput = true },
-                modifier = Modifier.weight(1f).height(56.dp),
-                shape = RoundedCornerShape(28.dp),
+                modifier = Modifier.weight(1f).height(52.dp),
+                shape = RoundedCornerShape(10.dp),
                 focusedScale = 1.02f,
             ) {
                 Row(
@@ -117,14 +117,14 @@ fun SearchScreen(vm: KaraokeViewModel, onSongClick: (Song) -> Unit) {
                     Text(
                         vm.query.ifBlank { "Tìm tên bài hát, ca sĩ…" },
                         color = if (vm.query.isBlank()) Palette.textSecondary else Palette.textPrimary,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.bodyLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
             Spacer(Modifier.width(12.dp))
-            TvIconButton(Icons.Filled.Mic, "Tìm bằng giọng nói", ::startVoice, size = 56.dp)
+            TvIconButton(Icons.Filled.Mic, "Tìm bằng giọng nói", ::startVoice, size = 52.dp)
         }
 
         Spacer(Modifier.height(12.dp))
