@@ -40,7 +40,9 @@ fun YouTubePlayerHost(vm: KaraokeViewModel, modifier: Modifier = Modifier) {
                 // Không cho WebView chiếm focus của remote
                 descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
                 isFocusable = false
-                val options = IFramePlayerOptions.Builder()
+                // Bản 13: origin mặc định là "https://<tên gói app>", đúng như YouTube yêu cầu
+                // với app nhúng (origin cũ "https://www.youtube.com" bị YouTube từ chối -> lỗi 152/153).
+                val options = IFramePlayerOptions.Builder(ctx)
                     .controls(0) // ẩn thanh điều khiển của YouTube, app tự vẽ
                     .rel(0)
                     .ivLoadPolicy(3)
@@ -68,6 +70,7 @@ fun YouTubePlayerHost(vm: KaraokeViewModel, modifier: Modifier = Modifier) {
                             PlayerConstants.PlayerError.VIDEO_NOT_PLAYABLE_IN_EMBEDDED_PLAYER -> "video chặn nhúng"
                             PlayerConstants.PlayerError.VIDEO_NOT_FOUND -> "video không tồn tại"
                             PlayerConstants.PlayerError.HTML_5_PLAYER -> "lỗi trình phát"
+                            PlayerConstants.PlayerError.REQUEST_MISSING_HTTP_REFERER -> "YouTube từ chối nguồn nhúng"
                             else -> "lỗi $error"
                         }
                         vm.onPlayerError(reason)
