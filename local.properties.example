@@ -1,0 +1,3 @@
+# Copy file này thành local.properties rồi điền key
+sdk.dir=/duong/dan/toi/Android/Sdk
+YOUTUBE_API_KEY=DIEN_API_KEY_CUA_BAN_VAO_DAY
