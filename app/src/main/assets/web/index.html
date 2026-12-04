@@ -28,8 +28,8 @@
 
   .tabs { position: sticky; top: 50px; z-index: 4; display: flex; background: var(--rail);
     border-bottom: 1px solid #ffffff14; }
-  .tabs button { flex: 1; background: none; border-radius: 0; padding: 12px 4px; color: var(--muted);
-    border-bottom: 3px solid transparent; font-size: 14px; }
+  .tabs button { flex: 1; background: none; border-radius: 0; padding: 12px 2px; color: var(--muted);
+    border-bottom: 3px solid transparent; font-size: 13px; white-space: nowrap; min-width: 0; }
   .tabs button.active { color: var(--text); border-bottom-color: var(--primary); font-weight: 700; }
   .tabs b { color: var(--primary); }
 
@@ -111,6 +111,40 @@
   .modal input { font: inherit; font-size: 18px; padding: 12px 14px; border-radius: 12px; border: 2px solid var(--primary);
     background: var(--bg); color: var(--text); outline: none; }
 
+  /* Đang hát */
+  .video { position: relative; width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 12px; overflow: hidden; }
+  .video iframe, .video #yt { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .video .shield { position: absolute; inset: 0; } /* chặn chạm vào video, điều khiển bằng nút bên dưới */
+  .video .note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 20px; color: var(--muted); line-height: 1.5; }
+  .now-title { font-weight: 700; font-size: 17px; margin-top: 12px; line-height: 1.3; }
+  .seek { height: 22px; display: flex; align-items: center; margin-top: 8px; cursor: pointer; touch-action: none; }
+  .seek .track { position: relative; flex: 1; height: 5px; background: #ffffff22; border-radius: 3px; }
+  .seek .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--primary); border-radius: 3px; }
+  .seek .knob { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff; left: 0; }
+  .times { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+  .big-ctrls { display: flex; gap: 8px; margin-top: 12px; }
+  .big-ctrls button { flex: 1; padding: 13px 0; font-size: 16px; }
+  .big-ctrls .main { background: var(--primary); font-weight: 700; }
+  .wide-btns { display: flex; gap: 8px; margin-top: 8px; }
+  .wide-btns button { flex: 1; font-size: 13px; }
+  .wide-btns button.on { background: var(--primary); }
+  .section-title { color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .4px; margin: 18px 2px 8px; }
+
+  /* Cài đặt */
+  .card { background: var(--surface); border-radius: 12px; overflow: hidden; }
+  .set-row { display: flex; align-items: center; gap: 12px; padding: 13px 14px; border-top: 1px solid #ffffff0d; }
+  .set-row:first-child { border-top: 0; }
+  .set-row .grow { flex: 1; min-width: 0; }
+  .set-row .val { color: var(--muted); font-size: 13px; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .set-row .hint { color: var(--muted); font-size: 12px; margin-top: 3px; line-height: 1.4; }
+  .set-row button { font-size: 13px; padding: 8px 14px; background: var(--surface2); flex: none; }
+  .switch { width: 50px; height: 30px; padding: 0 !important; position: relative; background: var(--surface2) !important; flex: none; }
+  .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%;
+    background: #9aa1ad; transition: left .2s, background .2s; }
+  .switch.on { background: var(--primary) !important; }
+  .switch.on::after { left: 23px; background: #fff; }
+
   #toast { position: fixed; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 20; background: #000d;
     color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 14px; opacity: 0; transition: opacity .25s;
     pointer-events: none; max-width: 90%; text-align: center; }
@@ -127,7 +161,9 @@
 <nav class="tabs">
   <button data-tab="search" class="active">Tìm bài</button>
   <button data-tab="queue">Hàng chờ <b id="qCount"></b></button>
+  <button data-tab="now">Đang hát</button>
   <button data-tab="library">Thư viện</button>
+  <button data-tab="settings">Cài đặt</button>
 </nav>
 
 <main>
@@ -154,6 +190,46 @@
       <button id="clearBtn">Xóa hết</button>
     </div>
     <div id="queueList" class="list"></div>
+  </section>
+
+  <section id="tab-now" class="hidden">
+    <div class="video">
+      <div id="yt"></div>
+      <div class="shield"></div>
+      <div id="ytNote" class="note hidden"></div>
+    </div>
+    <div id="nowInfo"></div>
+    <div class="seek" id="seek"><div class="track"><div class="fill" id="seekFill"></div><div class="knob" id="seekKnob"></div></div></div>
+    <div class="times"><span id="tPos">0:00</span><span id="tDur">0:00</span></div>
+    <div class="big-ctrls">
+      <button data-ctrl="restart" title="Hát lại">⟲</button>
+      <button data-ctrl="seekBack" title="Lùi 10 giây">−10s</button>
+      <button data-ctrl="togglePlay" id="ppBig" class="main" title="Phát/Dừng">⏸</button>
+      <button data-ctrl="seekFwd" title="Tới 10 giây">+10s</button>
+      <button data-ctrl="next" title="Bài tiếp">⏭</button>
+    </div>
+    <div class="wide-btns">
+      <button id="muteBtn">Bật tiếng trên điện thoại</button>
+      <button data-ctrl="fullscreen">Toàn màn hình trên TV</button>
+    </div>
+    <div class="section-title">TIẾP THEO</div>
+    <div id="upNext" class="list"></div>
+  </section>
+
+  <section id="tab-settings" class="hidden">
+    <div class="section-title" style="margin-top:4px">CỦA BẠN</div>
+    <div class="card">
+      <div class="set-row"><div class="grow"><div>Tên hiển thị</div><div class="val" id="sName"></div></div>
+        <button data-set="name">Đổi</button></div>
+    </div>
+    <div class="section-title">CÀI ĐẶT TV</div>
+    <div class="card" id="tvSettings"><div class="spinner"></div></div>
+    <div class="section-title">KẾT NỐI</div>
+    <div class="card">
+      <div class="set-row"><div class="grow"><div>Địa chỉ TV</div><div class="val" id="sHost"></div></div></div>
+      <div class="set-row"><div class="grow"><div>Mã kết nối</div><div class="val" id="sPin"></div>
+        <div class="hint">TV đổi mã thì điện thoại sẽ hỏi lại mã mới.</div></div></div>
+    </div>
   </section>
 
   <section id="tab-library" class="hidden">
@@ -209,6 +285,11 @@
   let library = { favorites: [], history: [], playlists: [] };
   let libSel = 'fav'; // 'fav' | 'history' | id playlist (số)
   let sugg = { reqId: 0, timer: null };
+  let curTab = 'search';
+  let settings = null;
+  // Video trên điện thoại chạy theo TV: vị trí TV báo về + thời gian trôi qua từ lúc báo
+  const yt = { player: null, ready: false, loading: false, videoId: null, muted: true,
+    tvPos: 0, tvAt: 0, tvPlaying: false, dur: 0, lastSeek: 0 };
   let search = { reqId: 0, q: '', next: null, songs: [], loading: false };
   const songs = new Map(); // id -> song (để tra khi bấm nút)
 
@@ -221,6 +302,7 @@
       setConn('on');
       send({ type: 'hello', name: myName || 'Khách' });
       send({ type: 'library' });
+      if (curTab === 'settings') send({ type: 'settings' });
     };
     ws.onmessage = e => { try { onMessage(JSON.parse(e.data)); } catch (err) { console.error(err); } };
     ws.onclose = e => {
@@ -251,8 +333,11 @@
     switch (m.type) {
       case 'state':
         state = m;
+        yt.tvPlaying = !!m.playing;
+        if (!m.nowPlaying) { yt.tvPos = 0; yt.dur = 0; }
         renderQueue();
         renderPlayer();
+        renderNow();
         $('#noKey').classList.toggle('hidden', !!m.apiReady);
         break;
       case 'progress':
@@ -260,6 +345,13 @@
         $('#npSub').textContent = state.nowPlaying
           ? `${fmt(m.pos)} / ${fmt(m.dur)}${m.playing ? '' : ' · Tạm dừng'}` : '';
         $('#ppBtn').textContent = m.playing ? '⏸' : '▶';
+        yt.tvPos = m.pos; yt.tvAt = Date.now(); yt.tvPlaying = !!m.playing; yt.dur = m.dur;
+        $('#ppBig').textContent = m.playing ? '⏸' : '▶';
+        syncVideo();
+        break;
+      case 'settings':
+        settings = m;
+        renderSettings();
         break;
       case 'searchResult':
         if (m.reqId !== search.reqId) return; // kết quả cũ, bỏ qua
@@ -359,7 +451,7 @@
 
   function renderPlayer() {
     const np = state.nowPlaying;
-    $('#player').classList.toggle('hidden', !np);
+    $('#player').classList.toggle('hidden', !np || curTab === 'now');
     if (!np) return;
     $('#npTitle').textContent = np.song.title;
     $('#ppBtn').textContent = state.playing ? '⏸' : '▶';
@@ -397,7 +489,7 @@
     if (!b) return;
     const key = b.dataset.lib;
     if (key === 'new') {
-      const name = await ask('Tên playlist mới:', '', 'Ví dụ: Bolero tối thứ 7', null, 40);
+      const name = await ask('Tên playlist mới:', '', 'Ví dụ: Bolero tối thứ 7', null, 40, true);
       if (name) send({ type: 'playlistCreate', name });
       return;
     }
@@ -479,6 +571,11 @@
     if (state.queue.length && confirm('Xóa hết bài trong hàng chờ?')) send({ type: 'control', action: 'clear' });
   });
 
+  $('#tab-now').addEventListener('click', e => {
+    const b = e.target.closest('[data-ctrl]');
+    if (b) send({ type: 'control', action: b.dataset.ctrl });
+  });
+
   $('#player').addEventListener('click', e => {
     const b = e.target.closest('[data-ctrl]');
     if (b) send({ type: 'control', action: b.dataset.ctrl });
@@ -530,7 +627,7 @@
       if (!b) return;
       back.remove();
       if (b.dataset.p === 'new') {
-        const name = await ask('Tên playlist mới:', '', 'Ví dụ: Bolero tối thứ 7', null, 40);
+        const name = await ask('Tên playlist mới:', '', 'Ví dụ: Bolero tối thứ 7', null, 40, true);
         if (name) send({ type: 'playlistCreate', name, song });
       } else {
         send({ type: 'playlistAdd', playlistId: Number(b.dataset.p), song });
@@ -540,7 +637,7 @@
   }
 
   // ---------- Hộp thoại nhập chữ ----------
-  function ask(title, value, placeholder, inputMode, maxLen) {
+  function ask(title, value, placeholder, inputMode, maxLen, cancellable) {
     return new Promise(resolve => {
       const back = document.createElement('div');
       back.className = 'backdrop modal';
@@ -548,8 +645,11 @@
         <div class="title">${esc(title)}</div>
         <input value="${esc(value || '')}" placeholder="${esc(placeholder || '')}" ${inputMode ? `inputmode="${inputMode}"` : ''} maxlength="${maxLen || 24}">
         <button class="primary" type="submit">OK</button>
+        ${cancellable ? '<button type="button" data-cancel>Hủy</button>' : ''}
       </form>`;
       const input = back.querySelector('input');
+      const cancel = back.querySelector('[data-cancel]');
+      if (cancel) cancel.addEventListener('click', () => { back.remove(); resolve(null); });
       back.querySelector('form').addEventListener('submit', e => {
         e.preventDefault();
         back.remove();
@@ -567,13 +667,14 @@
   }
 
   async function askName() {
-    const v = await ask('Tên của bạn (hiện trên TV khi bạn chọn bài):', myName, 'Ví dụ: Tuấn');
+    const v = await ask('Tên của bạn (hiện trên TV khi bạn chọn bài):', myName, 'Ví dụ: Tuấn', null, 24, !!myName);
     if (v) {
       myName = v;
       localStorage.setItem('domik_name', myName);
       send({ type: 'hello', name: myName }, true);
     }
     $('#nameBtn').textContent = myName || 'Khách';
+    $('#sName').textContent = myName || 'Khách';
   }
   $('#nameBtn').addEventListener('click', askName);
 
@@ -582,9 +683,191 @@
     document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('active', x === b));
     document.querySelectorAll('main section').forEach(s => s.classList.add('hidden'));
     $('#tab-' + b.dataset.tab).classList.remove('hidden');
-    if (b.dataset.tab === 'library') send({ type: 'library' });
+    const prev = curTab;
+    curTab = b.dataset.tab;
+    if (curTab === 'library') send({ type: 'library' });
+    if (curTab === 'settings') send({ type: 'settings' });
+    if (curTab === 'now') { loadYouTubeApi(); renderNow(); syncVideo(true); }
+    else if (prev === 'now' && yt.ready) yt.player.pauseVideo(); // rời tab thì dừng video cho đỡ tốn mạng
+    renderPlayer();
     window.scrollTo(0, 0);
   }));
+
+  // ---------- Đang hát: video trên điện thoại chạy theo TV ----------
+  const tvNow = () => {
+    const t = yt.tvPos + (yt.tvPlaying && yt.tvAt ? (Date.now() - yt.tvAt) / 1000 : 0);
+    return yt.dur > 0 ? Math.min(t, yt.dur) : t;
+  };
+  const currentVideoId = () => state.nowPlaying ? state.nowPlaying.song.id : null;
+
+  function ytNote(text) {
+    $('#ytNote').textContent = text || '';
+    $('#ytNote').classList.toggle('hidden', !text);
+  }
+
+  function loadYouTubeApi() {
+    if (yt.player || yt.loading) return;
+    if (window.YT && window.YT.Player) { createPlayer(); return; }
+    yt.loading = true;
+    ytNote('Đang tải video…');
+    window.onYouTubeIframeAPIReady = createPlayer;
+    const sc = document.createElement('script');
+    sc.src = 'https://www.youtube.com/iframe_api';
+    sc.onerror = () => { yt.loading = false; ytNote('Không tải được video. Điện thoại cần có Internet.'); };
+    document.head.appendChild(sc);
+  }
+
+  function createPlayer() {
+    if (yt.player) return;
+    yt.player = new YT.Player('yt', {
+      width: '100%', height: '100%',
+      playerVars: { playsinline: 1, controls: 0, disablekb: 1, rel: 0, iv_load_policy: 3, mute: 1,
+        autoplay: 1, fs: 0, origin: location.origin },
+      events: {
+        onReady: () => { yt.ready = true; yt.player.mute(); syncVideo(true); },
+        onError: e => ytNote('Video này không xem được trên điện thoại (lỗi ' + e.data + '). TV vẫn phát bình thường.'),
+        onStateChange: e => { if (e.data !== -1) ytNote(''); }, // -1: chưa bắt đầu
+      },
+    });
+  }
+
+  // Gọi mỗi khi TV báo tiến độ/trạng thái. Chỉ tua khi lệch nhiều để video không bị giật.
+  function syncVideo(force) {
+    if (!yt.ready || curTab !== 'now') return;
+    const p = yt.player, id = currentVideoId();
+    if (!id) {
+      if (yt.videoId) { p.stopVideo(); yt.videoId = null; }
+      ytNote('Chưa có bài nào đang hát.');
+      return;
+    }
+    if (id !== yt.videoId) {
+      yt.videoId = id;
+      ytNote('Đang tải video…');
+      p.loadVideoById({ videoId: id, startSeconds: tvNow() });
+      if (!yt.tvPlaying) setTimeout(() => yt.tvPlaying || p.pauseVideo(), 800);
+      return;
+    }
+    const st = p.getPlayerState();
+    if (yt.tvPlaying && st !== 1 && st !== 3) p.playVideo();
+    if (!yt.tvPlaying && st === 1) p.pauseVideo();
+    const drift = Math.abs((p.getCurrentTime() || 0) - tvNow());
+    if (drift > 2.5 && (force || Date.now() - yt.lastSeek > 5000)) {
+      yt.lastSeek = Date.now();
+      p.seekTo(tvNow(), true);
+    }
+  }
+
+  function renderNow() {
+    const np = state.nowPlaying;
+    $('#nowInfo').innerHTML = np
+      ? `<div class="now-title">${esc(np.song.title)}</div>
+         <div class="sub">${np.addedBy ? `<span class="by">${esc(np.addedBy)}</span> · ` : ''}${esc(np.song.channel)}</div>`
+      : '<div class="now-title" style="color:var(--muted)">Chưa có bài nào đang hát</div>';
+    const q = (state.queue || []).slice(0, 5);
+    $('#upNext').innerHTML = q.length ? q.map((it, i) => `<div class="item">
+        <div class="num">${i + 1}</div>
+        <div class="meta"><div class="title">${esc(it.song.title)}</div>
+        <div class="sub">${it.addedBy ? `<span class="by">${esc(it.addedBy)}</span> · ` : ''}${esc(it.song.channel)}</div></div></div>`).join('')
+      : '<div class="empty" style="padding:16px">Hàng chờ trống.</div>';
+    $('#ppBig').textContent = state.playing ? '⏸' : '▶';
+    if (!yt.player && curTab === 'now' && !yt.loading) loadYouTubeApi();
+    if (curTab === 'now' && !yt.loading && !np) ytNote('Chưa có bài nào đang hát.');
+    syncVideo();
+  }
+
+  // Thanh tiến độ chạy mượt giữa các lần TV báo về
+  let dragging = false;
+  setInterval(() => {
+    if (curTab !== 'now' || dragging) return;
+    drawSeek(tvNow());
+  }, 500);
+
+  function drawSeek(pos) {
+    const pct = yt.dur > 0 ? Math.min(100, pos / yt.dur * 100) : 0;
+    $('#seekFill').style.width = pct + '%';
+    $('#seekKnob').style.left = pct + '%';
+    $('#tPos').textContent = fmt(pos);
+    $('#tDur').textContent = fmt(yt.dur);
+  }
+
+  // Kéo/chạm thanh tiến độ để tua bài trên TV
+  const seekPos = e => {
+    const r = $('#seek .track').getBoundingClientRect();
+    return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * yt.dur;
+  };
+  $('#seek').addEventListener('pointerdown', e => {
+    if (!state.nowPlaying || !(yt.dur > 0)) return;
+    dragging = true;
+    $('#seek').setPointerCapture(e.pointerId);
+    drawSeek(seekPos(e));
+  });
+  $('#seek').addEventListener('pointermove', e => { if (dragging) drawSeek(seekPos(e)); });
+  $('#seek').addEventListener('pointerup', e => {
+    if (!dragging) return;
+    dragging = false;
+    const pos = seekPos(e);
+    if (send({ type: 'control', action: 'seekTo', pos })) {
+      yt.tvPos = pos; yt.tvAt = Date.now();
+      syncVideo(true);
+    }
+  });
+  $('#seek').addEventListener('pointercancel', () => { dragging = false; });
+
+  $('#muteBtn').addEventListener('click', () => {
+    if (!yt.ready) return;
+    yt.muted = !yt.muted;
+    if (yt.muted) yt.player.mute(); else { yt.player.unMute(); yt.player.setVolume(100); }
+    $('#muteBtn').textContent = yt.muted ? 'Bật tiếng trên điện thoại' : 'Tắt tiếng trên điện thoại';
+    $('#muteBtn').classList.toggle('on', !yt.muted);
+    if (!yt.muted) toast('Tiếng điện thoại có thể bị trễ so với TV');
+  });
+
+  // ---------- Cài đặt ----------
+  function renderSettings() {
+    $('#sName').textContent = myName || 'Khách';
+    $('#sHost').textContent = location.host;
+    $('#sPin').textContent = pin || '—';
+    if (!settings) return;
+    const s = settings;
+    const row = (title, val, btn, hint) => `<div class="set-row"><div class="grow"><div>${esc(title)}</div>
+      ${val != null ? `<div class="val">${esc(val)}</div>` : ''}${hint ? `<div class="hint">${esc(hint)}</div>` : ''}</div>${btn}</div>`;
+    const sw = (key, on) => `<button class="switch ${on ? 'on' : ''}" data-toggle="${key}" aria-pressed="${on}"></button>`;
+    $('#tvSettings').innerHTML =
+      row('Chấm điểm khi hát', null, sw('scoring', s.scoringEnabled),
+        s.micPermission ? 'Thu giọng qua micro của TV và cho điểm khi hết bài.'
+          : 'Lần đầu cần bật trên TV (Cài đặt → Chấm điểm) để cấp quyền micro.')
+      + row('Tự thêm chữ "karaoke" khi tìm', null, sw('appendKaraoke', s.appendKaraoke))
+      + row('Tên WiFi', s.wifiName || 'Chưa đặt', '<button data-set="wifiName">Sửa</button>')
+      + row('Mật khẩu WiFi', s.wifiPassword || 'Chưa đặt', '<button data-set="wifiPassword">Sửa</button>')
+      + row('YouTube API key', s.apiKeyMasked || 'Chưa có', '<button data-set="apiKey">Nhập</button>',
+        'Dán key từ điện thoại cho nhanh, khỏi gõ trên TV.')
+      + row('Bộ nhớ đệm tìm kiếm', null, '<button data-set="clearCache">Xóa</button>')
+      + row('Lịch sử tìm kiếm', null, '<button data-set="clearRecent">Xóa</button>');
+  }
+
+  $('#tab-settings').addEventListener('click', async e => {
+    const t = e.target.closest('[data-toggle]');
+    if (t && settings) {
+      const key = t.dataset.toggle;
+      const cur = key === 'scoring' ? settings.scoringEnabled : settings.appendKaraoke;
+      send({ type: 'setting', key, value: !cur });
+      return;
+    }
+    const b = e.target.closest('[data-set]');
+    if (!b) return;
+    const key = b.dataset.set;
+    if (key === 'name') { askName(); return; }
+    if (key === 'clearCache' || key === 'clearRecent') { send({ type: 'setting', key, value: true }); return; }
+    if (!settings) return;
+    const cfg = {
+      wifiName: ['Tên WiFi (hiện dưới mã QR trên TV):', settings.wifiName, 'Ví dụ: Karaoke_Tang2', 64],
+      wifiPassword: ['Mật khẩu WiFi:', settings.wifiPassword, 'Ví dụ: 66668888', 64],
+      apiKey: ['YouTube API key:', '', 'AIza…', 100],
+    }[key];
+    const v = await ask(cfg[0], cfg[1], cfg[2], null, cfg[3], true);
+    if (v === null || (key === 'apiKey' && !v)) return;
+    send({ type: 'setting', key, value: v });
+  });
 
   // ---------- Toast ----------
   let toastTimer;
@@ -598,6 +881,7 @@
 
   // ---------- Bắt đầu ----------
   $('#nameBtn').textContent = myName || 'Khách';
+  renderSettings();
   renderResults();
   renderQueue();
   if (!myName) askName().then(connect); else connect();

@@ -405,6 +405,13 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
         commands.tryEmit(PlayerCommand.Play)
     }
 
+    /** Tua đến giây thứ [sec] (dùng cho thanh tiến độ trên điện thoại). */
+    fun seekTo(sec: Float) {
+        if (nowPlaying == null) return
+        val max = if (duration > 1f) duration - 1f else Float.MAX_VALUE
+        commands.tryEmit(PlayerCommand.Seek(sec.coerceIn(0f, max)))
+    }
+
     fun seekBy(delta: Float) {
         val max = if (duration > 1f) duration - 1f else Float.MAX_VALUE
         commands.tryEmit(PlayerCommand.Seek((currentSecond + delta).coerceIn(0f, max)))
@@ -473,6 +480,8 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
         scoreJob = null
         scoreResult = null
     }
+
+    fun micPermissionGranted(): Boolean = scoreEngine.hasPermission()
 
     /** Bật/tắt chấm điểm. Gọi sau khi đã xin quyền micro. */
     fun updateScoring(enabled: Boolean) {

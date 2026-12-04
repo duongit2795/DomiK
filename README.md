@@ -19,6 +19,8 @@ App karaoke chạy trên Android TV / Android Box. Tìm và phát video karaoke 
 | Lưu hàng chờ | Tắt app mở lại vẫn còn hàng chờ |
 | Tiết kiệm quota | Kết quả tìm được lưu đệm 12 giờ |
 | **Chọn bài bằng điện thoại** | Quét mã QR trên TV, không cần cài app. Nhiều người kết nối cùng lúc, TV hiện tên người chọn bài. Trên điện thoại cũng có gợi ý khi gõ, thư viện và playlist |
+| Điện thoại: Đang hát | Xem video đang phát trên TV (chạy đồng bộ, mặc định tắt tiếng để không vọng tiếng), kéo thanh tiến độ để tua bài trên TV |
+| Điện thoại: Cài đặt | Đổi tên, bật/tắt chấm điểm, sửa tên/mật khẩu WiFi, **dán YouTube API key từ điện thoại**, xóa bộ nhớ đệm |
 
 ## Phím remote
 

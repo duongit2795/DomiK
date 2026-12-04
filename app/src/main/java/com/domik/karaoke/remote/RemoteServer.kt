@@ -37,6 +37,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
@@ -297,8 +299,17 @@ class RemoteServer(
 
             "control" -> {
                 val action = obj.str("action")
-                onMain { handleControl(action) }
+                if (action == "seekTo") {
+                    val pos = obj["pos"]?.jsonPrimitive?.floatOrNull ?: return
+                    onMain { vm.seekTo(pos) }
+                } else {
+                    onMain { handleControl(action) }
+                }
             }
+
+            "settings" -> c.sendMsg(SettingsMsg.serializer(), onMain { settingsMsg() })
+
+            "setting" -> handleSetting(c, obj)
         }
     }
 
@@ -316,6 +327,70 @@ class RemoteServer(
             "clear" -> vm.clearQueue()
         }
     }
+
+    /** Sửa cài đặt TV từ điện thoại, rồi gửi lại cài đặt mới cho mọi điện thoại. */
+    private suspend fun handleSetting(c: Client, obj: JsonObject) {
+        val value = obj["value"]?.jsonPrimitive
+        val reply: String? = onMain {
+            when (obj.str("key")) {
+                "scoring" -> {
+                    val on = value?.booleanOrNull ?: return@onMain null
+                    if (on && !vm.micPermissionGranted()) {
+                        "Lần đầu cần bật trên TV (Cài đặt → Chấm điểm) để cấp quyền micro"
+                    } else {
+                        vm.updateScoring(on)
+                        if (on) {
+                            if (vm.scoringEnabled) "Đã bật chấm điểm" else "TV không mở được micro"
+                        } else {
+                            "Đã tắt chấm điểm"
+                        }
+                    }
+                }
+                "appendKaraoke" -> {
+                    vm.updateAppendKaraoke(value?.booleanOrNull ?: return@onMain null)
+                    "Đã lưu"
+                }
+                "wifiName" -> {
+                    vm.updateWifi(value?.contentOrNull.orEmpty().trim().take(64), vm.wifiPassword)
+                    "Đã lưu tên WiFi"
+                }
+                "wifiPassword" -> {
+                    vm.updateWifi(vm.wifiName, value?.contentOrNull.orEmpty().trim().take(64))
+                    "Đã lưu mật khẩu WiFi"
+                }
+                "apiKey" -> {
+                    val key = value?.contentOrNull.orEmpty().trim().take(100)
+                    if (key.isNotEmpty() && !API_KEY.matches(key)) {
+                        "API key không đúng định dạng"
+                    } else {
+                        vm.updateApiKey(key)
+                        "Đã lưu API key"
+                    }
+                }
+                "clearCache" -> {
+                    vm.clearSearchCache()
+                    "Đã xóa bộ nhớ đệm tìm kiếm"
+                }
+                "clearRecent" -> {
+                    vm.clearRecentQueries()
+                    "Đã xóa lịch sử tìm kiếm"
+                }
+                else -> null
+            }
+        }
+        reply?.let { c.toast(it) }
+        val settings = json.encodeToString(SettingsMsg.serializer(), onMain { settingsMsg() })
+        broadcast(settings)
+    }
+
+    private fun settingsMsg() = SettingsMsg(
+        scoringEnabled = vm.scoringEnabled,
+        micPermission = vm.micPermissionGranted(),
+        appendKaraoke = vm.appendKaraoke,
+        wifiName = vm.wifiName,
+        wifiPassword = vm.wifiPassword,
+        apiKeyMasked = vm.apiKey.let { if (it.length <= 8) (if (it.isEmpty()) "" else "••••") else it.take(4) + "••••" + it.takeLast(4) },
+    )
 
     private suspend fun sendLibrary(c: Client) {
         val msg = onMain {
@@ -380,5 +455,6 @@ class RemoteServer(
         private const val TAG = "RemoteServer"
         private val PORTS = 8080..8090
         private val VIDEO_ID = Regex("^[A-Za-z0-9_-]{11}$")
+        private val API_KEY = Regex("^[A-Za-z0-9_-]{20,100}$")
     }
 }

@@ -15,12 +15,15 @@ import kotlinx.serialization.Serializable
  *   {"type":"add"|"priority"|"playNow"|"favorite","song":{...}}
  *   {"type":"remove"|"moveTop"|"playItem","uid":123}
  *   {"type":"control","action":"togglePlay|next|restart|seekFwd|seekBack|fullscreen|shuffle|clear"}
+ *   {"type":"control","action":"seekTo","pos":93.5}
  *   {"type":"suggest","q":"...","reqId":1}
  *   {"type":"playlistCreate","name":"...","song":{...}|null}
  *   {"type":"playlistAdd","playlistId":1,"song":{...}}
  *   {"type":"playlistQueue","playlistId":1}
+ *   {"type":"settings"}                                  (xin cài đặt hiện tại)
+ *   {"type":"setting","key":"scoring|appendKaraoke|wifiName|wifiPassword|apiKey|clearCache|clearRecent","value":...}
  *
- * TV gửi: state, progress, searchResult, suggestions, library, toast (các lớp bên dưới)
+ * TV gửi: state, progress, searchResult, suggestions, library, settings, toast (các lớp bên dưới)
  */
 
 @Serializable
@@ -70,4 +73,16 @@ data class SuggestionsMsg(
 data class ToastMsg(
     val type: String = "toast",
     val text: String,
+)
+
+/** Cài đặt của TV hiển thị/sửa được từ điện thoại. Không gửi API key đầy đủ. */
+@Serializable
+data class SettingsMsg(
+    val type: String = "settings",
+    val scoringEnabled: Boolean,
+    val micPermission: Boolean,
+    val appendKaraoke: Boolean,
+    val wifiName: String,
+    val wifiPassword: String,
+    val apiKeyMasked: String,
 )
