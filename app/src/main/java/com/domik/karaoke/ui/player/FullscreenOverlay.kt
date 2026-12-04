@@ -221,7 +221,13 @@ private fun ControlsPanel(vm: KaraokeViewModel, playFocus: FocusRequester) {
     Column(
         Modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.9f))))
+            .background(
+                Brush.verticalGradient(
+                    0f to Color.Transparent,
+                    0.35f to Color.Black.copy(alpha = 0.75f),
+                    1f to Color.Black.copy(alpha = 0.92f),
+                ),
+            )
             .padding(start = 48.dp, end = 48.dp, top = 64.dp, bottom = 32.dp),
     ) {
         Text(

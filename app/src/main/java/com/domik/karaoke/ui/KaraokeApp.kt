@@ -164,7 +164,7 @@ private fun NavRail(vm: KaraokeViewModel, navFocus: Map<Screen, FocusRequester>)
             Icon(Icons.Filled.Mic, contentDescription = null, tint = Palette.primary, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(8.dp))
             Text("DomiK", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(" Karaoke", style = MaterialTheme.typography.titleLarge, color = Palette.textSecondary)
+            Text(" Karaoke", style = MaterialTheme.typography.titleMedium, color = Palette.textSecondary)
         }
 
         Screen.entries.forEach { screen ->
