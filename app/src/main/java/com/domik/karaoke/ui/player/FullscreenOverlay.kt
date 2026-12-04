@@ -57,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.domik.karaoke.KaraokeViewModel
+import com.domik.karaoke.ui.components.QrCode
 import com.domik.karaoke.ui.components.TvButton
 import com.domik.karaoke.ui.components.TvIconButton
 import com.domik.karaoke.ui.components.formatTime
@@ -155,6 +156,14 @@ fun FullscreenOverlay(vm: KaraokeViewModel) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                next.addedBy?.let {
+                    Text(
+                        "  · $it",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Palette.primary,
+                        maxLines = 1,
+                    )
+                }
                 if (vm.queue.size > 1) {
                     Text(
                         "  (+${vm.queue.size - 1})",
@@ -162,6 +171,23 @@ fun FullscreenOverlay(vm: KaraokeViewModel) {
                         color = Palette.textSecondary,
                     )
                 }
+            }
+        }
+
+        // Mã QR nhỏ để người khác quét chọn bài (hiện cùng thanh điều khiển)
+        val phoneUrl = vm.phoneUrl
+        if (controlsVisible && phoneUrl != null) {
+            Column(
+                Modifier
+                    .align(Alignment.TopStart)
+                    .padding(24.dp)
+                    .background(Color.Black.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                    .padding(10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                QrCode(phoneUrl, Modifier.size(110.dp))
+                Spacer(Modifier.height(6.dp))
+                Text("Quét để chọn bài", style = MaterialTheme.typography.labelMedium)
             }
         }
 

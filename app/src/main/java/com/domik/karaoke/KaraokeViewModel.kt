@@ -15,6 +15,11 @@ import com.domik.karaoke.data.SearchPage
 import com.domik.karaoke.data.Song
 import com.domik.karaoke.data.Storage
 import com.domik.karaoke.data.YouTubeApi
+import com.domik.karaoke.remote.NetworkUtils
+import com.domik.karaoke.remote.RemoteServer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -79,11 +84,41 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
     val commands = MutableSharedFlow<PlayerCommand>(extraBufferCapacity = 16)
     val messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
 
+    // ---------- Kết nối điện thoại ----------
+    /** Địa chỉ server, ví dụ http://192.168.1.5:8080 (null nếu chưa có mạng). */
+    var serverUrl by mutableStateOf<String?>(null)
+        private set
+    var serverError by mutableStateOf<String?>(null)
+        private set
+    var connectedPhones by mutableIntStateOf(0)
+        private set
+    var pin by mutableStateOf(storage.pin)
+        private set
+    private var serverPort = 0
+    private val remote = RemoteServer(this, app)
+
+    /** Link đầy đủ để điện thoại mở (được mã hóa trong QR). */
+    val phoneUrl: String?
+        get() = serverUrl?.let { "$it/?k=$pin" }
+
     init {
         favorites.addAll(storage.favorites)
         history.addAll(storage.history)
         queue.addAll(storage.queue)
         if (apiKey.isNotBlank()) search(DEFAULT_QUERY, silentQuery = true)
+
+        remote.start()
+        // Kiểm tra lại IP định kỳ (TV có thể đổi mạng / đổi IP)
+        viewModelScope.launch {
+            while (true) {
+                refreshServerUrl()
+                delay(10_000)
+            }
+        }
+    }
+
+    override fun onCleared() {
+        remote.stop()
     }
 
     // =====================================================================
@@ -94,7 +129,7 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
         val q = raw.trim()
         if (q.isEmpty()) return
         if (!silentQuery) query = q
-        val effective = if (appendKaraoke && !q.contains("karaoke", ignoreCase = true)) "$q karaoke" else q
+        val effective = effectiveQueryOf(q)
         searchJob?.cancel()
         effectiveQuery = effective
         error = null
@@ -125,6 +160,25 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
                 loading = false
             }
         }
+    }
+
+    private fun effectiveQueryOf(q: String) =
+        if (appendKaraoke && !q.contains("karaoke", ignoreCase = true)) "$q karaoke" else q
+
+    /**
+     * Tìm kiếm cho điện thoại: không làm thay đổi màn hình TV.
+     * Dùng chung API key và bộ nhớ đệm với TV.
+     */
+    suspend fun searchForRemote(rawQuery: String, pageToken: String?): SearchPage {
+        val key = apiKey
+        if (key.isBlank()) throw IllegalStateException("TV chưa có YouTube API key (vào Cài đặt trên TV)")
+        val effective = effectiveQueryOf(rawQuery.trim())
+        if (pageToken == null) {
+            storage.cachedSearch(effective)?.let { return SearchPage(it.songs, it.nextPageToken) }
+        }
+        val page = api.search(key, effective, pageToken)
+        if (pageToken == null) storage.putCachedSearch(effective, page)
+        return page
     }
 
     private fun applyNewResults(page: SearchPage) {
@@ -162,30 +216,35 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
     // Hàng chờ & phát nhạc
     // =====================================================================
 
-    private fun newItem(song: Song) = QueueItem(uidGen.incrementAndGet(), song)
+    private fun newItem(song: Song, by: String?) = QueueItem(uidGen.incrementAndGet(), song, by)
 
-    /** Hát ngay bài này (bài đang hát sẽ bị thay thế). */
-    fun playNow(song: Song) = startItem(newItem(song))
+    private fun byPrefix(by: String?) = if (by != null) "📱 $by: " else ""
 
-    fun addToQueue(song: Song) {
+    /** Hát ngay bài này (bài đang hát sẽ bị thay thế). [by] = tên người chọn từ điện thoại. */
+    fun playNow(song: Song, by: String? = null) {
+        if (by != null) messages.tryEmit("${byPrefix(by)}hát ngay \"${song.title.short()}\"")
+        startItem(newItem(song, by))
+    }
+
+    fun addToQueue(song: Song, by: String? = null) {
         if (nowPlaying == null) {
-            playNow(song)
+            playNow(song, by)
             return
         }
-        queue.add(newItem(song))
+        queue.add(newItem(song, by))
         saveQueue()
-        messages.tryEmit("Đã thêm \"${song.title.short()}\" (vị trí ${queue.size})")
+        messages.tryEmit("${byPrefix(by)}Đã thêm \"${song.title.short()}\" (vị trí ${queue.size})")
     }
 
     /** Chèn lên đầu hàng chờ: hát ngay sau bài hiện tại. */
-    fun addPriority(song: Song) {
+    fun addPriority(song: Song, by: String? = null) {
         if (nowPlaying == null) {
-            playNow(song)
+            playNow(song, by)
             return
         }
-        queue.add(0, newItem(song))
+        queue.add(0, newItem(song, by))
         saveQueue()
-        messages.tryEmit("Sẽ hát kế tiếp: \"${song.title.short()}\"")
+        messages.tryEmit("${byPrefix(by)}Sẽ hát kế tiếp: \"${song.title.short()}\"")
     }
 
     fun playQueueItem(item: QueueItem) {
@@ -345,6 +404,41 @@ class KaraokeViewModel(app: Application) : AndroidViewModel(app) {
     fun clearSearchCache() {
         storage.clearCache()
         messages.tryEmit("Đã xóa bộ nhớ đệm tìm kiếm")
+    }
+
+    // =====================================================================
+    // Kết nối điện thoại
+    // =====================================================================
+
+    fun onServerStarted(port: Int) {
+        serverPort = port
+        serverError = null
+        viewModelScope.launch { refreshServerUrl() }
+    }
+
+    fun onServerError(message: String) {
+        serverError = message
+    }
+
+    fun onPhonesChanged(count: Int) {
+        if (count > connectedPhones) messages.tryEmit("📱 Có điện thoại vừa kết nối")
+        connectedPhones = count
+    }
+
+    private suspend fun refreshServerUrl() {
+        if (serverPort == 0) return
+        val ip = withContext(Dispatchers.IO) { NetworkUtils.localIpv4() }
+        serverUrl = ip?.let { "http://$it:$serverPort" }
+        if (ip == null) serverError = "TV chưa kết nối mạng (Wi-Fi hoặc dây mạng)"
+        else if (serverError?.startsWith("TV chưa kết nối") == true) serverError = null
+    }
+
+    /** Đổi mã PIN: mọi điện thoại đang kết nối sẽ bị ngắt và phải quét mã mới. */
+    fun regeneratePin() {
+        storage.regeneratePin()
+        pin = storage.pin
+        remote.disconnectAll()
+        messages.tryEmit("Đã đổi mã PIN: $pin")
     }
 
     private fun String.short() = if (length > 40) take(40) + "…" else this

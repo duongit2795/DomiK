@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -56,6 +57,7 @@ import com.domik.karaoke.ui.components.TvClickable
 import com.domik.karaoke.ui.components.safeRequestFocus
 import com.domik.karaoke.ui.player.FullscreenOverlay
 import com.domik.karaoke.ui.player.YouTubePlayerHost
+import com.domik.karaoke.ui.screens.ConnectScreen
 import com.domik.karaoke.ui.screens.FavoritesScreen
 import com.domik.karaoke.ui.screens.HistoryScreen
 import com.domik.karaoke.ui.screens.QueueScreen
@@ -108,6 +110,7 @@ fun KaraokeApp(vm: KaraokeViewModel = viewModel()) {
                 when (vm.screen) {
                     Screen.SEARCH -> SearchScreen(vm, onSongClick)
                     Screen.QUEUE -> QueueScreen(vm)
+                    Screen.CONNECT -> ConnectScreen(vm)
                     Screen.FAVORITES -> FavoritesScreen(vm, onSongClick)
                     Screen.HISTORY -> HistoryScreen(vm, onSongClick)
                     Screen.SETTINGS -> SettingsScreen(vm)
@@ -143,13 +146,13 @@ private fun NavRail(vm: KaraokeViewModel, navFocus: Map<Screen, FocusRequester>)
             .width(RAIL_WIDTH)
             .fillMaxHeight()
             .background(Palette.rail)
-            .padding(start = RAIL_PADDING, end = RAIL_PADDING, top = 24.dp, bottom = RAIL_PADDING)
+            .padding(start = RAIL_PADDING, end = RAIL_PADDING, top = 20.dp, bottom = RAIL_PADDING)
             // Đi từ nội dung sang trái luôn rơi vào mục đang chọn
             .focusProperties { enter = { navFocus.getValue(vm.screen) } }
             .focusGroup(),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
             Icon(Icons.Filled.Mic, contentDescription = null, tint = Palette.primary, modifier = Modifier.size(30.dp))
             Spacer(Modifier.width(8.dp))
             Text("DomiK", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
@@ -157,10 +160,10 @@ private fun NavRail(vm: KaraokeViewModel, navFocus: Map<Screen, FocusRequester>)
         }
 
         Screen.entries.forEach { screen ->
-            val label = if (screen == Screen.QUEUE && vm.queue.isNotEmpty()) {
-                "${screen.label} (${vm.queue.size})"
-            } else {
-                screen.label
+            val label = when {
+                screen == Screen.QUEUE && vm.queue.isNotEmpty() -> "${screen.label} (${vm.queue.size})"
+                screen == Screen.CONNECT && vm.connectedPhones > 0 -> "${screen.label} (${vm.connectedPhones})"
+                else -> screen.label
             }
             NavItem(
                 icon = screen.icon(),
@@ -218,8 +221,8 @@ private fun NavItem(
 ) {
     TvClickable(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(48.dp),
-        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth().height(44.dp),
+        shape = RoundedCornerShape(22.dp),
         focusedScale = 1.03f,
         containerColor = if (selected) Palette.primary.copy(alpha = 0.22f) else Color.Transparent,
         focusRequester = focusRequester,
@@ -248,6 +251,7 @@ private fun NavItem(
 private fun Screen.icon(): ImageVector = when (this) {
     Screen.SEARCH -> Icons.Filled.Search
     Screen.QUEUE -> Icons.Filled.LibraryMusic
+    Screen.CONNECT -> Icons.Filled.PhoneAndroid
     Screen.FAVORITES -> Icons.Filled.Favorite
     Screen.HISTORY -> Icons.Filled.History
     Screen.SETTINGS -> Icons.Filled.Settings

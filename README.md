@@ -16,6 +16,7 @@ App karaoke chạy trên Android TV / Android Box. Tìm và phát video karaoke 
 | Tự chuyển bài | Hết bài tự chuyển bài tiếp; video bị chặn nhúng thì tự bỏ qua |
 | Lưu hàng chờ | Tắt app mở lại vẫn còn hàng chờ |
 | Tiết kiệm quota | Kết quả tìm được lưu đệm 12 giờ |
+| **Chọn bài bằng điện thoại** | Quét mã QR trên TV, không cần cài app. Nhiều người kết nối cùng lúc, TV hiện tên người chọn bài |
 
 ## Phím remote
 
@@ -46,12 +47,28 @@ App karaoke chạy trên Android TV / Android Box. Tìm và phát video karaoke 
      `adb connect <IP-của-TV>:5555` và bấm Run.
 6. Tạo file APK để cài: `./gradlew assembleRelease` → `app/build/outputs/apk/release/`.
 
+## Kết nối điện thoại
+
+1. Điện thoại và TV dùng **chung một mạng Wi-Fi** (TV cắm dây mạng cùng modem cũng được).
+2. Trên TV vào mục **Kết nối ĐT**, dùng Camera hoặc Zalo quét mã QR. Mã QR nhỏ cũng hiện ở góc màn hình khi đang hát.
+3. Điện thoại mở trang chọn bài: tìm bài, bấm **＋** để thêm vào hàng chờ, xem và sắp xếp hàng chờ, điều khiển phát/dừng/bài tiếp.
+
+Cách hoạt động: app TV chạy một web server nhỏ (Ktor) ở cổng 8080. Điện thoại mở trang web từ TV và nói chuyện qua WebSocket. Có **mã PIN 4 số** để hàng xóm dùng chung Wi-Fi không vào được. Đổi PIN trong mục Kết nối ĐT thì mọi điện thoại đang kết nối bị ngắt.
+
+Thử trên máy ảo: chạy `adb forward tcp:8080 tcp:8080`, rồi mở `http://localhost:8080/?k=<PIN>` trên trình duyệt máy tính.
+
+Giao thức (JSON) được mô tả ở `remote/Messages.kt`. Trang điện thoại nằm ở `app/src/main/assets/web/index.html`.
+
 ## Cấu trúc code
 
 ```
 app/src/main/java/com/domik/karaoke/
 ├── MainActivity.kt
 ├── KaraokeViewModel.kt          # Toàn bộ logic: tìm kiếm, hàng chờ, phát nhạc
+├── remote/
+│   ├── RemoteServer.kt          # Web server + WebSocket cho điện thoại
+│   ├── Messages.kt              # Giao thức TV <-> điện thoại
+│   └── NetworkUtils.kt          # Lấy IP mạng LAN của TV
 ├── data/
 │   ├── Models.kt                # Song, QueueItem, Screen
 │   ├── YouTubeApi.kt            # Gọi YouTube Data API v3
@@ -60,7 +77,8 @@ app/src/main/java/com/domik/karaoke/
     ├── KaraokeApp.kt            # Bố cục chính + menu trái + video mini
     ├── components/              # Nút/thẻ điều khiển bằng remote, hộp thoại
     ├── player/                  # Trình phát YouTube + lớp điều khiển toàn màn hình
-    └── screens/                 # Tìm bài, Hàng chờ, Yêu thích, Đã hát, Cài đặt
+    └── screens/                 # Tìm bài, Hàng chờ, Kết nối ĐT, Yêu thích, Đã hát, Cài đặt
+app/src/main/assets/web/index.html  # Trang chọn bài trên điện thoại
 ```
 
 Công nghệ: Kotlin, Jetpack Compose, [android-youtube-player](https://github.com/PierfrancescoSoffritti/android-youtube-player) (IFrame Player chính thức của YouTube), Coil, kotlinx.serialization.
@@ -74,7 +92,8 @@ Công nghệ: Kotlin, Jetpack Compose, [android-youtube-player](https://github.c
 
 ## Lộ trình tiếp theo
 
-- [ ] **Kết nối điện thoại**: TV chạy server nhỏ (Ktor + WebSocket) và hiện mã QR. Điện thoại quét mã để tìm bài, thêm vào hàng chờ, điều khiển.
+- [x] Kết nối điện thoại qua mã QR
+- [ ] Kết nối khi khác mạng (qua server trung gian, mã phòng)
 - [ ] Gợi ý từ khóa khi gõ
 - [ ] Danh sách phát (playlist) tự tạo
 - [ ] Chấm điểm (thu âm qua micro)

@@ -172,8 +172,11 @@ private fun QueueRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                listOf(item.song.channel, formatTime(item.song.durationSec).takeIf { item.song.durationSec > 0 })
-                    .filterNotNull().joinToString(" • "),
+                listOf(
+                    item.addedBy?.let { "👤 $it" },
+                    item.song.channel,
+                    formatTime(item.song.durationSec).takeIf { item.song.durationSec > 0 },
+                ).filterNotNull().joinToString(" • "),
                 style = MaterialTheme.typography.labelSmall,
                 color = Palette.textSecondary,
                 maxLines = 1,

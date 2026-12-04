@@ -43,6 +43,8 @@ android {
     }
 
     compileOptions {
+        // Cho phép dùng java.time trên Android cũ (Ktor cần)
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -52,6 +54,16 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+    packaging {
+        resources {
+            excludes += setOf(
+                "/META-INF/{AL2.0,LGPL2.1}",
+                "META-INF/INDEX.LIST",
+                "META-INF/io.netty.versions.properties",
+                "META-INF/DEPENDENCIES",
+            )
+        }
     }
 }
 
@@ -74,4 +86,15 @@ dependencies {
 
     // Trình phát YouTube chính thức (IFrame Player API) bọc trong WebView
     implementation("com.pierfrancescosoffritti.androidyoutubeplayer:core:12.1.2")
+
+    // Web server nhúng trên TV để điện thoại kết nối (HTTP + WebSocket)
+    val ktor = "2.3.13"
+    implementation("io.ktor:ktor-server-core:$ktor")
+    implementation("io.ktor:ktor-server-cio:$ktor")
+    implementation("io.ktor:ktor-server-websockets:$ktor")
+
+    // Tạo mã QR
+    implementation("com.google.zxing:core:3.5.3")
+
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

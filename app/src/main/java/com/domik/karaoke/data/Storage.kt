@@ -34,6 +34,16 @@ class Storage(context: Context) {
         get() = read(KEY_QUEUE, ListSerializer(QueueItem.serializer())) ?: emptyList()
         set(value) = write(KEY_QUEUE, ListSerializer(QueueItem.serializer()), value)
 
+    /** Mã PIN 4 số để điện thoại kết nối (giữ nguyên giữa các lần mở app). */
+    val pin: String
+        get() = prefs.getString(KEY_PIN, null) ?: regeneratePin()
+
+    fun regeneratePin(): String {
+        val newPin = (1000..9999).random().toString()
+        prefs.edit().putString(KEY_PIN, newPin).apply()
+        return newPin
+    }
+
     private val cacheSerializer = MapSerializer(String.serializer(), CachedSearch.serializer())
 
     fun cachedSearch(query: String): CachedSearch? {
@@ -73,6 +83,7 @@ class Storage(context: Context) {
         private const val KEY_HISTORY = "history"
         private const val KEY_QUEUE = "queue"
         private const val KEY_CACHE = "search_cache"
+        private const val KEY_PIN = "remote_pin"
         private const val CACHE_TTL_MS = 12 * 60 * 60 * 1000L
         private const val MAX_CACHE = 40
     }

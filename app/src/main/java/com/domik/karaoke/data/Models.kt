@@ -17,6 +17,8 @@ data class Song(
 data class QueueItem(
     val uid: Long,
     val song: Song,
+    /** Tên người chọn bài (khi chọn từ điện thoại). */
+    val addedBy: String? = null,
 )
 
 data class SearchPage(
@@ -34,6 +36,7 @@ data class CachedSearch(
 enum class Screen(val label: String) {
     SEARCH("Tìm bài"),
     QUEUE("Hàng chờ"),
+    CONNECT("Kết nối ĐT"),
     FAVORITES("Yêu thích"),
     HISTORY("Đã hát"),
     SETTINGS("Cài đặt"),
