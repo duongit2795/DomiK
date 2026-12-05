@@ -52,6 +52,22 @@ App karaoke chạy trên Android TV / Android Box. Tìm và phát video karaoke 
      `adb connect <IP-của-TV>:5555` và bấm Run.
 6. Tạo file APK để cài: `./gradlew assembleRelease` → `app/build/outputs/apk/release/`.
 
+## Xuất file APK
+
+**Cách nhanh (để cài thử):** Android Studio → **Build → Build App Bundle(s) / APK(s) → Build APK(s)**.
+File ra ở `app/build/outputs/apk/debug/app-debug.apk`.
+
+**Bản chính thức (nhẹ hơn, chạy nhanh hơn):**
+1. **Build → Generate Signed App Bundle or APK… → APK → Next**.
+2. Lần đầu: **Create new…** để tạo khóa ký (file `.jks`), đặt mật khẩu, Alias `domik`. **Giữ kỹ file này và mật khẩu**: mất khóa thì bản sau không cài đè lên bản cũ được (phải gỡ app, mất playlist/yêu thích).
+3. Chọn **release → Create**. File ra ở `app/release/app-release.apk`.
+
+Hoặc dùng dòng lệnh: copy `keystore.properties.example` thành `keystore.properties`, điền thông tin khóa, rồi chạy `gradlew assembleRelease` → `app/build/outputs/apk/release/app-release.apk`.
+
+Cài lên TV: chép APK vào USB rồi mở bằng trình quản lý file trên TV (cần cho phép "Cài ứng dụng không rõ nguồn gốc"), hoặc `adb connect <IP-TV>` rồi `adb install -r app-release.apk`.
+
+> API key trong `local.properties` được đóng vào APK. Nếu gửi APK cho người khác, hãy xóa key khỏi `local.properties` trước khi build, rồi nhập key sau trong Cài đặt (dán từ điện thoại cho nhanh).
+
 ## Kết nối điện thoại
 
 1. Điện thoại và TV dùng **chung một mạng Wi-Fi** (TV cắm dây mạng cùng modem cũng được).
